@@ -1744,6 +1744,30 @@ body.admin-theme {
 .admin-theme .pill-info { background: var(--adm-info-bg); border-color: var(--adm-info-border); color: var(--adm-info); }
 .admin-theme .pill-muted { background: var(--adm-surface-2); border-color: var(--adm-border); color: var(--adm-text-faint); }
 
+/* ---------- Empty categories -------------------------------------------
+   A category with nothing filed under it is red wherever it is offered, so
+   an admin working through the list does not keep picking a dead one. The
+   count is spelled out as well: an <option> cannot be coloured in every
+   browser (Safari drops it entirely), so the "(0)" is what carries the
+   signal there. */
+.admin-theme .cat-empty.chip,
+.admin-theme .cat-empty.chip:hover,
+.admin-theme .cat-empty.chip.selected,
+.admin-theme .cat-empty.chip:has(input[type="checkbox"]:checked) {
+    border-color: var(--adm-err-border);
+    background: var(--adm-err-bg);
+    color: var(--adm-err);
+}
+.admin-theme .cat-empty.chip:hover { border-color: var(--adm-err); }
+.admin-theme .cat-empty option { color: var(--adm-err); }
+/* The border is inside the cell's own box, so the padding gives back its
+   width - otherwise the red rows sit 3px out of line with the rest. */
+.admin-theme tr.cat-empty > td:first-child {
+    border-left: 3px solid var(--adm-err);
+    padding-left: calc(.75rem - 3px);
+}
+.admin-theme tr.cat-empty > td:first-child strong { color: var(--adm-err); }
+
 .admin-theme .role-badge, .admin-theme .status-badge {
     display: inline-block;
     padding: .15rem .5rem;

@@ -103,10 +103,18 @@
         <?= admin_empty('image', 'No categories available', 'Create one in Gallery Management first.') ?>
     <?php else: ?>
         <div class="chips">
-            <?php foreach ($categories as $category): ?>
-                <label class="chip favorite-option<?= in_array((int) $category['id'], $assigned ?? [], true) ? ' selected' : '' ?>" data-category-name="<?= e($category['name']) ?>">
-                    <input type="checkbox" name="categories[]" value="<?= (int) $category['id'] ?>"<?= in_array((int) $category['id'], $assigned ?? [], true) ? ' checked' : '' ?>>
-                    <?= e($category['name']) ?>
+            <?php foreach ($categories as $category):
+                // Nothing filed under it: red, with the count spelled out. The
+                // gallery being edited is in the count, so an empty category
+                // can never be one of its own checked chips.
+                $catCount = (int) ($category['gallery_count'] ?? 0);
+                $catEmpty = $catCount === 0;
+                $catOn    = in_array((int) $category['id'], $assigned ?? [], true); ?>
+                <label class="chip favorite-option<?= $catOn ? ' selected' : '' ?><?= $catEmpty ? ' cat-empty' : '' ?>"
+                       data-category-name="<?= e($category['name']) ?>"
+                       <?= $catEmpty ? 'title="No galleries use this category yet"' : '' ?>>
+                    <input type="checkbox" name="categories[]" value="<?= (int) $category['id'] ?>"<?= $catOn ? ' checked' : '' ?>>
+                    <?= e($category['name']) ?> (<?= number_format($catCount) ?>)
                 </label>
             <?php endforeach; ?>
         </div>

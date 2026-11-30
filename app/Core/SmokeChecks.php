@@ -13030,6 +13030,57 @@ $add('smoke.ap.wall_promotion', 'Smoke · Auto Poster', 'Successful recommendati
                 : $bad(implode('; ', $problems));
         });
 
+        $add('smoke.admin.empty_categories_are_red', 'Smoke · Admin', 'A category with no galleries is highlighted red wherever it is offered', static function () use ($root, $read, $ok, $bad): array {
+            $list     = (string) $read($root . '/views/admin/galleries.php');
+            $manage   = (string) $read($root . '/views/admin/manage.php');
+            $cats     = (string) $read($root . '/views/admin/categories.php');
+            $css      = (string) $read($root . '/public/assets/css/admin.css');
+            $problems = [];
+
+            // 1. The bulk "Set category" dropdown. The inline colour is not
+            //    decoration: an <option> does not inherit the chip rules, and
+            //    some browsers ignore option colouring altogether.
+            if (strpos($list, 'class="cat-empty" style="color:var(--adm-err)"') === false) {
+                $problems[] = 'the bulk category option must be class="cat-empty" with an inline var(--adm-err) colour';
+            }
+            if (strpos($list, "(int) (\$cat['gallery_count'] ?? 0)") === false) {
+                $problems[] = 'the bulk category option must read gallery_count';
+            }
+
+            // 2. The manage-gallery chips.
+            if (strpos($manage, "' cat-empty'") === false) {
+                $problems[] = 'a manage-gallery chip with no galleries must carry cat-empty';
+            }
+            if (strpos($manage, 'No galleries use this category yet') === false) {
+                $problems[] = 'an empty manage-gallery chip must say why it is red';
+            }
+
+            // 3. The Categories table row.
+            if (strpos($cats, 'class="cat-empty"') === false) {
+                $problems[] = 'an empty category row must carry cat-empty';
+            }
+            if (strpos($cats, 'pill pill-err') === false || strpos($cats, '>Empty<') === false) {
+                $problems[] = 'an empty category row must show an Empty pill';
+            }
+
+            // 4. One definition, in the admin stylesheet, on the error token.
+            foreach (['.admin-theme .cat-empty.chip', '.admin-theme .cat-empty option', '.admin-theme tr.cat-empty'] as $needle) {
+                // The selector must actually open a rule (or a group, or take a
+                // descendant): a longer selector that merely starts with it is
+                // not the rule.
+                if (preg_match('/' . preg_quote($needle, '/') . '\s*[,{>]/', $css) !== 1) {
+                    $problems[] = 'admin.css must define ' . $needle;
+                }
+            }
+            if (preg_match('/\.admin-theme \.cat-empty\.chip[^{]*\{[^}]*var\(--adm-err\)/', $css) !== 1) {
+                $problems[] = 'the empty-category highlight must use var(--adm-err), not a new red';
+            }
+
+            return $problems === []
+                ? $ok('the dropdown, the chips and the table all mark an empty category red')
+                : $bad(implode('; ', $problems));
+        });
+
         $cache = $tests;
 
         return $cache;

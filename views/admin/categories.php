@@ -70,10 +70,14 @@
                 </tr>
             </thead>
             <tbody>
-                <?php foreach ($categories as $category): ?>
-                    <tr>
-                        <td><strong><?= e($category['name']) ?></strong></td>
-                        <td class="num"><?= number_format((int) $category['gallery_count']) ?></td>
+                <?php foreach ($categories as $category):
+                    // A category nothing is filed under is called out in red,
+                    // both on the row and with a pill next to the name.
+                    $catCount = (int) $category['gallery_count'];
+                    $catEmpty = $catCount === 0; ?>
+                    <tr<?= $catEmpty ? ' class="cat-empty"' : '' ?>>
+                        <td><strong><?= e($category['name']) ?></strong><?php if ($catEmpty): ?> <span class="pill pill-err" title="No galleries use this category yet">Empty</span><?php endif; ?></td>
+                        <td class="num"><?= number_format($catCount) ?></td>
                         <td class="act">
                             <div class="adm-actions">
                                 <a class="btn btn-sm" href="<?= url('/admin/categories/' . (int) $category['id'] . '/edit' . ($q !== '' ? '?q=' . rawurlencode($q) : '')) ?>">Edit</a>

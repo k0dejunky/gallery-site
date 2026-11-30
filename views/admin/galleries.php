@@ -293,8 +293,14 @@ $filterLevelKey = $filterLevel === null ? 'all' : (string) $filterLevel;
                 <label for="mg-bulk-category" class="adm-sr-only">Category to assign</label>
                 <select name="category_id" id="mg-bulk-category">
                     <option value="">Choose a category…</option>
-                    <?php foreach (($categories ?? []) as $cat): ?>
-                        <option value="<?= (int) $cat['id'] ?>"><?= e((string) $cat['name']) ?></option>
+                    <?php // A category with nothing filed under it is red, so the bulk
+                          // action does not keep assigning a dead one. The "(N)" is
+                          // spelled out because an <option> cannot be styled
+                          // everywhere (Safari ignores its colour entirely). ?>
+                    <?php foreach (($categories ?? []) as $cat):
+                        $catCount = (int) ($cat['gallery_count'] ?? 0);
+                        $catEmpty = $catCount === 0; ?>
+                        <option value="<?= (int) $cat['id'] ?>"<?= $catEmpty ? ' class="cat-empty" style="color:var(--adm-err)"' : '' ?>><?= e((string) $cat['name']) ?> (<?= number_format($catCount) ?>)</option>
                     <?php endforeach; ?>
                 </select>
                 <?php // Only used by "Set pay-per-view price": a one-off unlock
