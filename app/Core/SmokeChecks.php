@@ -11879,18 +11879,19 @@ $add('smoke.ap.wall_promotion', 'Smoke · Auto Poster', 'Successful recommendati
             $model = (string) $read($root . '/app/Models/FunnelEvent.php');
             $ctrl  = (string) $read($root . '/app/Controllers/AdminController.php');
             $view  = (string) $read($root . '/views/admin/funnel.php');
+            $image = (string) $read($root . '/app/Controllers/ImageController.php');
             $problems = [];
 
             // The new model surface. counts() gained the offset that makes a
             // period-over-period delta possible.
-            foreach (['function counts(int $days = 7, int $offsetDays = 0)', 'function audience(', 'function daily(', 'function byMeta(', 'function topVideos(', 'function freshness('] as $needle) {
+            foreach (['function counts(int $days = 7, int $offsetDays = 0)', 'function audience(', 'function daily(', 'function byMeta(', 'function topVideos(', 'function freshness(', 'function paywallMeta(', 'function paywallBreakdown('] as $needle) {
                 if (strpos($model, $needle) === false) {
                     $problems[] = 'FunnelEvent is missing ' . $needle;
                 }
             }
 
             // The controller must feed every block on the page.
-            foreach (["'audience'", "'daily'", "'topSearches'", "'topEmpty'", "'paywallSplit'", "'tierSplit'", "'topVideos'", "'freshness'", "'ratesMonth'"] as $needle) {
+            foreach (["'audience'", "'daily'", "'topSearches'", "'topEmpty'", "'paywall'", "'paywallTiers'", "'tierSplit'", "'topVideos'", "'freshness'", "'ratesMonth'"] as $needle) {
                 if (strpos($ctrl, $needle) === false) {
                     $problems[] = 'AdminController::funnel() must pass ' . $needle;
                 }
@@ -11899,8 +11900,14 @@ $add('smoke.ap.wall_promotion', 'Smoke · Auto Poster', 'Successful recommendati
                 $problems[] = 'the cards need the previous seven days (counts(7, 7)) for a delta';
             }
 
+            // A wall records WHICH TIER it asks for, not just the media type -
+            // otherwise the page can never say what the offer is selling.
+            if (strpos($image, 'FunnelEvent::paywallMeta(') === false || strpos($image, 'Photo::accessLevel($id)') === false) {
+                $problems[] = 'ImageController must record the wall tier with paywallMeta(..., Photo::accessLevel($id))';
+            }
+
             // And the view must actually render them.
-            foreach (['Daily activity', 'Most searched', 'Found nothing', 'Where the wall is seen', 'Upgrade clicks by tier', 'Video engagement', 'funnel-progress', 'funnel-delta'] as $needle) {
+            foreach (['Daily activity', 'Most searched', 'Found nothing', 'Where the wall is seen', 'Walls by tier', 'Upgrade clicks by tier', 'Video engagement', 'funnel-progress', 'funnel-delta'] as $needle) {
                 if (strpos($view, $needle) === false) {
                     $problems[] = 'the funnel view is missing ' . $needle;
                 }

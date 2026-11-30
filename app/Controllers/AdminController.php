@@ -13,6 +13,7 @@ use App\Models\PageVisit;
 use App\Models\OrphanedUploads;
 use App\Models\Photo;
 use App\Models\Stats;
+use App\Models\Subscription;
 
 class AdminController extends Controller
 {
@@ -1025,6 +1026,30 @@ class AdminController extends Controller
             $labels[$name] = FunnelEvent::label($name);
         }
 
+        // Tier names come from Subscription::levelLabel(), the one place the
+        // site names a level (prod stores 9/10 for hand-edited plans, and it
+        // maps those to Platinum instead of printing "level 9").
+        $paywall      = FunnelEvent::paywallBreakdown(7);
+        $paywallTiers = [];
+        foreach ($paywall['tiers'] as $level => $n) {
+            $paywallTiers[] = [
+                'level' => (int) $level,
+                'label' => Subscription::levelLabel((int) $level),
+                'n'     => (int) $n,
+            ];
+        }
+
+        $tierSplit = [];
+        foreach (FunnelEvent::byMeta(FunnelEvent::UPGRADE_CLICK, 7) as $row) {
+            $raw   = trim($row['meta']);
+            $level = ctype_digit($raw) ? (int) $raw : null;
+            $tierSplit[] = [
+                'level' => $level,
+                'label' => $level === null ? 'No tier given' : Subscription::levelLabel($level),
+                'n'     => (int) $row['n'],
+            ];
+        }
+
         $this->viewAdmin('funnel', [
             'week'         => $week,
             'month'        => $month,
@@ -1036,8 +1061,9 @@ class AdminController extends Controller
             'daily'        => FunnelEvent::daily(14),
             'topSearches'  => FunnelEvent::byMeta(FunnelEvent::SEARCH, 7, 8),
             'topEmpty'     => FunnelEvent::byMeta(FunnelEvent::SEARCH_EMPTY, 7, 8),
-            'paywallSplit' => FunnelEvent::byMeta(FunnelEvent::PAYWALL_SEEN, 7),
-            'tierSplit'    => FunnelEvent::byMeta(FunnelEvent::UPGRADE_CLICK, 7),
+            'paywall'      => $paywall,
+            'paywallTiers' => $paywallTiers,
+            'tierSplit'    => $tierSplit,
             'topVideos'    => FunnelEvent::topVideos(7, 5),
             'freshness'    => FunnelEvent::freshness(),
             'totalAll'     => FunnelEvent::totalAll(),

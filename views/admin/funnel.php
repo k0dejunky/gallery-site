@@ -263,25 +263,58 @@ $kpis = [
 <section class="adm-section">
     <div class="adm-section-head">
         <h2>The paywall</h2>
-        <p>Where the wall is shown, and which tier the click asks for.</p>
+        <p>Where the wall is shown, which tier it asks for, and which tier the click asks for.</p>
     </div>
 
-    <div class="stats-grid">
+    <div class="funnel-trio">
         <div class="sys-card">
             <h2>Where the wall is seen</h2>
-            <?php if ($paywallSplit === []): ?>
+            <?php if ((int) $paywall['total'] === 0): ?>
                 <p class="muted funnel-empty">No paywall impressions in this window.</p>
             <?php else: ?>
                 <table class="funnel-list">
                     <tbody>
-                        <?php foreach ($paywallSplit as $row): ?>
+                        <?php foreach (['image' => 'Images', 'video' => 'Videos'] as $mediaKey => $mediaLabel): ?>
                             <tr>
-                                <td><?= e(ucfirst($row['meta'] !== '' ? $row['meta'] : 'not specified')) ?></td>
-                                <td class="num"><?= $fmt($row['n']) ?></td>
+                                <td><?= $mediaLabel ?></td>
+                                <td class="num"><?= $fmt((int) $paywall['types'][$mediaKey]) ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
                 </table>
+                <p class="muted funnel-hint"><?= $fmt((int) $paywall['total']) ?> walls shown in the last 7 days.</p>
+            <?php endif; ?>
+        </div>
+
+        <div class="sys-card">
+            <h2>Walls by tier</h2>
+            <?php if ($paywallTiers === [] && (int) $paywall['untiered'] === 0): ?>
+                <p class="muted funnel-empty">No paywall impressions in this window.</p>
+            <?php else: ?>
+                <table class="funnel-list">
+                    <tbody>
+                        <?php foreach ($paywallTiers as $row): ?>
+                            <tr>
+                                <td>
+                                    <?= e($row['label']) ?>
+                                    <span class="muted">(level <?= (int) $row['level'] ?>)</span>
+                                </td>
+                                <td class="num"><?= $fmt($row['n']) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        <?php if ((int) $paywall['untiered'] > 0): ?>
+                            <tr>
+                                <td><span class="muted">Tier not recorded</span></td>
+                                <td class="num"><?= $fmt((int) $paywall['untiered']) ?></td>
+                            </tr>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+                <?php if ((int) $paywall['untiered'] > 0): ?>
+                    <p class="muted funnel-hint">
+                        The tier is recorded from this build onward; impressions from before it only carry the media type.
+                    </p>
+                <?php endif; ?>
             <?php endif; ?>
         </div>
 
@@ -295,10 +328,11 @@ $kpis = [
                         <?php foreach ($tierSplit as $row): ?>
                             <tr>
                                 <td>
-                                    <?php if ($row['meta'] === ''): ?>
-                                        <span class="muted">No tier given</span>
+                                    <?php if ($row['level'] === null): ?>
+                                        <span class="muted"><?= e($row['label']) ?></span>
                                     <?php else: ?>
-                                        Level <?= e($row['meta']) ?>
+                                        <?= e($row['label']) ?>
+                                        <span class="muted">(level <?= (int) $row['level'] ?>)</span>
                                     <?php endif; ?>
                                 </td>
                                 <td class="num"><?= $fmt($row['n']) ?></td>
@@ -363,6 +397,9 @@ $kpis = [
                 wall. A high guest count with a low click rate is a pricing or wording problem, not a traffic one.</li>
             <li><b>Paywall &rarr; upgrade click</b> is the offer, not the payment. A wall that is seen a lot and
                 clicked rarely is describing the wrong thing (a tier, not a set).</li>
+            <li><b>Walls by tier</b> shows what the offer is actually selling: a stack of Platinum walls with
+                almost no clicks says that tier is wrong for that traffic, while an even spread means the
+                content mix is the problem, not the price.</li>
             <li><b>Video start &rarr; finish</b> is the player's health: a low rate on a long video is normal,
                 a low rate on a short one means the stream is stalling. The per-video table shows which ones.</li>
             <li><b>Chat answered</b> is the operator's turn-around. A growing gap between messages and replies is a

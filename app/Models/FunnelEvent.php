@@ -347,6 +347,71 @@ final class FunnelEvent
         }
     }
 
+    /**
+     * The `meta` value a paywall_seen row carries: the media type plus the
+     * tier the wall asks for ("image:2"). Older rows are a bare "image" or
+     * "video" - they are still readable, just without a tier.
+     */
+    public static function paywallMeta(bool $video, int $tier): string
+    {
+        return ($video ? 'video' : 'image') . ':' . max(0, $tier);
+    }
+
+    /** The media type inside a paywall_seen meta value, '' when unrecognised. */
+    public static function paywallType(string $meta): string
+    {
+        $parts = explode(':', $meta, 2);
+        $type  = strtolower(trim($parts[0]));
+
+        return in_array($type, ['image', 'video'], true) ? $type : '';
+    }
+
+    /** The tier a wall asked for, or null when the row predates the tier. */
+    public static function paywallTier(string $meta): ?int
+    {
+        $parts = explode(':', $meta, 2);
+
+        return isset($parts[1]) && ctype_digit($parts[1]) ? (int) $parts[1] : null;
+    }
+
+    /**
+     * The paywall's two splits for one window, folded from a single query:
+     * how many walls were images versus videos, and which tier each asked
+     * for. `untiered` counts the rows written before the tier was recorded,
+     * so the numbers still add up.
+     *
+     * @return array{types: array<string, int>, tiers: array<int, int>, untiered: int, total: int}
+     */
+    public static function paywallBreakdown(int $days = 7): array
+    {
+        $types    = ['image' => 0, 'video' => 0];
+        $tiers    = [];
+        $untiered = 0;
+        $total    = 0;
+
+        foreach (self::byMeta(self::PAYWALL_SEEN, $days) as $row) {
+            $meta    = $row['meta'];
+            $n       = (int) $row['n'];
+            $total  += $n;
+
+            $type = self::paywallType($meta);
+            if ($type !== '') {
+                $types[$type] += $n;
+            }
+
+            $tier = self::paywallTier($meta);
+            if ($tier === null) {
+                $untiered += $n;
+            } else {
+                $tiers[$tier] = ($tiers[$tier] ?? 0) + $n;
+            }
+        }
+
+        ksort($tiers);
+
+        return ['types' => $types, 'tiers' => $tiers, 'untiered' => $untiered, 'total' => $total];
+    }
+
     /** A short, human label for the admin page. */
     public static function label(string $name): string
     {

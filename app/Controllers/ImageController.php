@@ -68,12 +68,14 @@ class ImageController extends Controller
             Photo::recordView($id, (int) $user['id']);
         }
 
-        // The funnel: was the wall shown, and was a video started?
+        // The funnel: was the wall shown, and was a video started? A wall
+        // records the TIER it asks for as well as the media type, so the
+        // admin can see which level the offer is actually selling.
         if (!$canViewFull) {
             \App\Models\FunnelEvent::record(
                 \App\Models\FunnelEvent::PAYWALL_SEEN,
                 $user !== null ? (int) $user['id'] : null,
-                $requireVideo ? 'video' : 'image'
+                \App\Models\FunnelEvent::paywallMeta($requireVideo, Photo::accessLevel($id))
             );
         } elseif ($requireVideo) {
             \App\Models\FunnelEvent::record(

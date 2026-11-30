@@ -3775,3 +3775,13 @@ th.adm-inline-pending {
 @media (max-width: 1100px) {
     .admin-theme .funnel-split { grid-template-columns: 1fr; }
 }
+
+/* Three modest cards (wall by media, wall by tier, click by tier) fit one row
+   at the console's width; .stats-grid's 340px floor gave two plus an orphan. */
+.admin-theme .funnel-trio {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1.25rem;
+    align-items: start;
+}
+.admin-theme .funnel-trio > .sys-card { margin-bottom: 0; }
