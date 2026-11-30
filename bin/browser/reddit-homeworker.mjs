@@ -38,6 +38,7 @@ const user   = process.env.REDDIT_USER || '';
 const pass   = process.env.REDDIT_PASS || '';
 const pollMs = Math.max(10, parseInt(process.env.REDDIT_POLL_SECONDS || '30', 10)) * 1000;
 const postScript = resolve(__dirname, 'reddit-post.mjs');
+const approveScript = resolve(__dirname, 'reddit-approve.mjs');
 // The child reddit-post.mjs uses system Chrome (channel) when configured, and
 // runs headful on the desktop display (Reddit blocks headless signatures).
 if (!process.env.REDDIT_BROWSER_CHANNEL) process.env.REDDIT_BROWSER_CHANNEL = 'chrome';
@@ -57,7 +58,11 @@ if (!site || !key) {
 }
 
 const headers = { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
-const processTimeoutMs = parseInt(process.env.REDDIT_PROCESS_TIMEOUT_MS || '300000', 10);
+// A job fans out to every subreddit (measured 156-183s for three) and each
+// target may wait on Reddit's challenge; a killed child would report a post
+// that already went live as failed, so the ceiling is generous.
+const processTimeoutMs = parseInt(process.env.REDDIT_PROCESS_TIMEOUT_MS || '420000', 10);
+const approveTimeoutMs = parseInt(process.env.REDDIT_APPROVE_TIMEOUT_MS || '180000', 10);
 
 async function poll() {
   let res;
@@ -114,9 +119,49 @@ async function poll() {
   }
 
   const ok = !!(result && result.ok);
-  const approved = !!(result && result.approved);
-  log(`post result #${id}: ${ok ? 'posted' : 'failed'} ${ok ? result.url || '' : (result.error || 'browser worker failed')}${ok && approved ? ' | approved in modqueue' : ''}`);
+  log(`post result #${id}: ${ok ? 'posted' : 'failed'} ${ok ? result.url || '' : (result.error || 'browser worker failed')}`);
   await report(id, ok, result?.url || '', result?.error || 'browser worker failed');
+
+  // Approval is a SECOND browser pass, after the outcome is recorded: the
+  // account-wide unmoderated queue can be slow, and a slow queue must never
+  // turn a post that already went live into a reported failure (which would
+  // trip the channel's failure breaker and risk a duplicate on retry).
+  if (ok) approvePosted(id, result);
+}
+
+/**
+ * Approve the posts this job just made, in the account-wide unmoderated queue
+ * (bin/browser/reddit-approve.mjs). Best effort by design: every failure is
+ * logged and nothing is re-reported.
+ */
+function approvePosted(id, result) {
+  const urls = Array.isArray(result?.urls) && result.urls.length
+    ? result.urls
+    : (result?.url ? [result.url] : []);
+  if (!urls.length) return;
+
+  let run;
+  try {
+    run = spawnSync(process.execPath, [approveScript, JSON.stringify({ urls })], {
+      encoding: 'utf8',
+      timeout: approveTimeoutMs,
+    });
+  } catch (e) {
+    log(`approve #${id}: threw: ${(e && e.message) || e}`);
+    return;
+  }
+
+  let res = null;
+  try { res = JSON.parse((run.stdout || '').trim()); } catch (_) {}
+
+  if (res && res.ok) {
+    log(`approve #${id}: ${res.approved}/${res.matched} approved in the mod queue`
+      + (res.dry ? ' (dry run)' : '')
+      + (res.seen ? ` (${res.seen} in the queue)` : '')
+      + (res.missing && res.missing.length ? ` | not in the queue: ${res.missing.join(', ')}` : ''));
+  } else {
+    log(`approve #${id}: failed: ${(res && res.error) || (run.stderr || '').slice(-200) || 'no output'}`);
+  }
 }
 
 async function report(id, ok, url, error) {

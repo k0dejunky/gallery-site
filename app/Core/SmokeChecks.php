@@ -139,6 +139,7 @@ class SmokeChecks
             'app/Models/RedditClient.php',
             'app/Controllers/RedditBrowserJobsController.php',
             'bin/browser/reddit-homeworker.mjs',
+            'bin/browser/reddit-approve.mjs',
             'app/Controllers/CspController.php',
             'app/Controllers/BackupPullController.php',
             'bin/backup_offsite_package.php',
@@ -6861,6 +6862,56 @@ class SmokeChecks
                 ? $ok('homeworker polls take + runs the post script + reports')
                 : $bad('bin/browser/reddit-homeworker.mjs must poll browser-jobs, run reddit-post.mjs and POST the report');
         });
+        $add('smoke.reddit.mod_queue_approval', 'Smoke · Reddit Browser', 'After a job posts, its own posts are approved in the account-wide unmoderated queue', static function () use ($root, $read, $ok, $bad): array {
+            $post     = (string) $read($root . '/bin/browser/reddit-post.mjs');
+            $approve  = (string) $read($root . '/bin/browser/reddit-approve.mjs');
+            $home     = (string) $read($root . '/bin/browser/reddit-homeworker.mjs');
+            $problems = [];
+
+            // The page the owner asked for: every subreddit in one queue.
+            if (strpos($approve, 'https://www.reddit.com/mod/queue?queueType=unmoderated&contentType=posts&sort=sort_date&page=1&first=25&cursorLedger=') === false) {
+                $problems[] = 'reddit-approve.mjs must open the account-wide unmoderated queue URL';
+            }
+            // The per-subreddit queue is empty for these subs and must be gone.
+            if (strpos($post, '/about/modqueue/') !== false || strpos($post, 'approveInModQueue') !== false) {
+                $problems[] = 'reddit-post.mjs must not open a per-subreddit mod queue any more';
+            }
+            // Matching by post id is what keeps it from approving other items.
+            if (strpos($approve, '\/comments\/') === false) {
+                $problems[] = 'the approve pass must match the post ids from /comments/<id>';
+            }
+            if (strpos($home, 'reddit-approve.mjs') === false) {
+                $problems[] = 'the home worker must run bin/browser/reddit-approve.mjs';
+            }
+
+            // Reported first, approved second: a slow queue can never turn a
+            // successful post into a reported failure. The search is confined
+            // to poll()'s body, because the function DEFINITION further down
+            // the file also contains the call text.
+            $pollStart = strpos($home, 'async function poll()');
+            $pollEnd   = strpos($home, 'async function report(');
+            $pollBody  = ($pollStart !== false && $pollEnd !== false && $pollEnd > $pollStart)
+                ? substr($home, $pollStart, $pollEnd - $pollStart)
+                : '';
+            // The specific call (not the image-write failure path above it).
+            $rep = strpos($pollBody, 'await report(id, ok,');
+            $apr = strpos($pollBody, 'approvePosted(id, result)');
+            if ($rep === false || $apr === false || $apr < $rep) {
+                $problems[] = 'the approve pass must run AFTER the job has been reported';
+            }
+
+            // 300s was too tight once a job posts to several subreddits.
+            $timeoutOk = preg_match('/REDDIT_PROCESS_TIMEOUT_MS\s*\|\|\s*[\'"](\d+)[\'"]/', $home, $m) === 1
+                && (int) ($m[1] ?? 0) >= 400000;
+            if (!$timeoutOk) {
+                $problems[] = 'the post process timeout default must allow a multi-subreddit job (>= 400000 ms)';
+            }
+
+            return $problems === []
+                ? $ok('one account-wide unmoderated queue, this job\'s post ids only, after the report')
+                : $bad(implode('; ', $problems));
+        });
+
         $add('smoke.ap.resume_paused_channel', 'Smoke · Auto Poster', 'Reactivating a channel clears its pause and refills the queue', static function () use ($root, $read, $ok, $bad): array {
             $ctrl   = (string) $read($root . '/app/Controllers/AutoPosterController.php');
             $view   = (string) $read($root . '/views/admin/auto_poster.php');

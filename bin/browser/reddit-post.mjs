@@ -18,7 +18,10 @@
  *
  * Usage: node bin/browser/reddit-post.mjs <payload.json>
  *   payload { mode, subreddit, subreddits?, profile?, title, url?, username?, password? }
- * Output (stdout, JSON): {ok, url?, urls?, approved?, error?}
+ * Output (stdout, JSON): {ok, url?, urls?, error?}
+ *
+ * Approving the new posts is NOT done here: bin/browser/reddit-approve.mjs
+ * opens the account-wide unmoderated queue after the job has been reported.
  */
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync, appendFileSync } from 'node:fs';
@@ -87,9 +90,9 @@ if (!url) out({ ok: false, error: 'No url given for a link post.' });
 /**
  * Submit one post on an already-warmed page: navigate to the submit URL,
  * re-login if the session expired, fill title/URL, click Post, and return the
- * new permalink (plus a best-effort mod-queue approval for subreddits).
+ * new permalink. Approval happens later, once for the whole job.
  */
-async function submitOne(page, targetLabel, submitUrl, subForApprove, username, password) {
+async function submitOne(page, targetLabel, submitUrl, username, password) {
   await page.goto(submitUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await sleepy(2000);
 
@@ -161,8 +164,7 @@ async function submitOne(page, targetLabel, submitUrl, subForApprove, username, 
         if (found && /\/comments\//.test(found)) permalink = found.split('?')[0];
       } catch (_) {}
     }
-    const approved = subForApprove ? await approveInModQueue(page, subForApprove, title) : false;
-    return { ok: true, label: targetLabel, url: permalink, approved };
+    return { ok: true, label: targetLabel, url: permalink };
   }
 
   const body = (await page.evaluate(() => document.body.innerText).catch(() => '')).replace(/\s+/g, ' ').slice(0, 240);
@@ -184,7 +186,7 @@ try {
   await sleepy(4000);
 
   const targets = [];
-  for (const sub of subList) targets.push({ kind: 'sub', label: 'r/' + sub, url: submitUrlForSub(sub), approve: sub });
+  for (const sub of subList) targets.push({ kind: 'sub', label: 'r/' + sub, url: submitUrlForSub(sub) });
   if (profileOn && profileUser) targets.push({ kind: 'profile', label: 'u/' + profileUser, navigate: false });
 
   // Image rows post as links (Reddit shows the gallery og:image thumbnail).
@@ -197,7 +199,7 @@ try {
       continue;
     }
     try {
-      const r = await submitOne(page, t.label, t.url, t.approve, username, password);
+      const r = await submitOne(page, t.label, t.url, username, password);
       results.push(r);
       if (r.ok) {
         try { appendFileSync(logFile, new Date().toISOString() + ' posted ' + r.label + ' => ' + r.url + '\n'); } catch (_) {}
@@ -216,7 +218,6 @@ try {
       url: okResults[0].url,
       urls: okResults.map((r) => r.url),
       targets: okResults.map((r) => r.label),
-      approved: okResults[0].approved,
     });
   }
 
@@ -236,51 +237,6 @@ async function firstVisible(page, selectors, timeout = 8000) {
     } catch (_) {}
   }
   return null;
-}
-
-/**
- * Best-effort: approve the just-posted item in the subreddit's mod queue so it
- * is visible immediately even if Reddit/AutoMod held it. Gated by
- * REDDIT_APPROVE_OWN (default on). Never throws; returns true when clicked,
- * false when there was nothing to approve (already visible / no rights / no
- * matching queued row).
- */
-async function approveInModQueue(page, sub, title) {
-  if (!sub || process.env.REDDIT_APPROVE_OWN === '0') return false;
-  try {
-    await page.goto('https://www.reddit.com/r/' + sub + '/about/modqueue/', { waitUntil: 'domcontentloaded', timeout: 45000 });
-    await sleepy(2500);
-
-    const titleNeedle = title.toLowerCase().slice(0, 80);
-
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const res = await page.evaluate((needle) => {
-        const anchors = Array.from(document.querySelectorAll('a[href*="/comments/"]'));
-        for (const a of anchors) {
-          const box = a.closest('shreddit-post, article, li, [class*="post"]') || a.parentElement || a;
-          if (!((box.textContent || '').toLowerCase().includes(needle))) continue;
-          const approve = box.querySelector('[aria-label*="Approve" i], [aria-label*=" approve" i], button[title*="pprove" i], [role="button"][aria-label*="pprove" i], [data-testid*="pprove" i]');
-          if (approve) {
-            approve.click();
-            return { found: true };
-          }
-          return { found: true, noButton: true };
-        }
-        return { found: false };
-      }, titleNeedle);
-
-      if (res.found) {
-        await sleepy(1500);
-        if (res.noButton) return false;      // the post is queued but without an approve control (not ours / no rights)
-        return true;                          // clicked
-      }
-      // Give the queue a moment to reflect the new post before giving up.
-      await sleepy(3000);
-    }
-    return false;
-  } catch (_) {
-    return false;
-  }
 }
 
 async function autoLogin(page, username, password) {
