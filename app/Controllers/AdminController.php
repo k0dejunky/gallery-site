@@ -7,6 +7,7 @@ use App\Core\Controller;
 use App\Core\Database;
 use App\Core\DiskUsage;
 use App\Models\Category;
+use App\Models\FunnelEvent;
 use App\Models\Gallery;
 use App\Models\PageVisit;
 use App\Models\OrphanedUploads;
@@ -999,27 +1000,47 @@ class AdminController extends Controller
     {
         Auth::requirePermission('dashboard');
 
-        $week   = \App\Models\FunnelEvent::counts(7);
-        $month  = \App\Models\FunnelEvent::counts(30);
-        $labels = [];
-        foreach (\App\Models\FunnelEvent::ALL as $name) {
-            $labels[$name] = \App\Models\FunnelEvent::label($name);
-        }
+        $week  = FunnelEvent::counts(7);
+        $month = FunnelEvent::counts(30);
+        // The seven days BEFORE the last seven, for the deltas on the cards.
+        $prev  = FunnelEvent::counts(7, 7);
 
-        // A rate that is honest about a zero denominator.
-        $rate = static function (int $part, int $whole): string {
-            return $whole > 0 ? round($part / $whole * 100, 1) . '%' : '&mdash;';
+        // A rate the view can format honestly: null means the denominator was
+        // zero in that window, which is not the same as zero per cent.
+        $rate = static function (int $part, int $whole): ?float {
+            return $whole > 0 ? round($part / $whole * 100, 1) : null;
+        };
+        $ratesFor = static function (array $counts) use ($rate): array {
+            return [
+                'search_empty'   => $rate((int) $counts['search_empty'], (int) $counts['search']),
+                'search_success' => $rate((int) $counts['search'] - (int) $counts['search_empty'], (int) $counts['search']),
+                'paywall_click'  => $rate((int) $counts['upgrade_click'], (int) $counts['paywall_seen']),
+                'video_finish'   => $rate((int) $counts['video_finish'], (int) $counts['video_start']),
+                'chat_reply'     => $rate((int) $counts['chat_reply'], (int) $counts['chat_send']),
+            ];
         };
 
+        $labels = [];
+        foreach (FunnelEvent::ALL as $name) {
+            $labels[$name] = FunnelEvent::label($name);
+        }
+
         $this->viewAdmin('funnel', [
-            'week'    => $week,
-            'month'   => $month,
-            'labels'  => $labels,
-            'rates'   => [
-                'search_empty'  => $rate((int) $week['search_empty'], (int) $week['search']),
-                'paywall_click' => $rate((int) $week['upgrade_click'], (int) $week['paywall_seen']),
-                'video_finish'  => $rate((int) $week['video_finish'], (int) $week['video_start']),
-            ],
+            'week'         => $week,
+            'month'        => $month,
+            'prev'         => $prev,
+            'labels'       => $labels,
+            'rates'        => $ratesFor($week),
+            'ratesMonth'   => $ratesFor($month),
+            'audience'     => FunnelEvent::audience(7),
+            'daily'        => FunnelEvent::daily(14),
+            'topSearches'  => FunnelEvent::byMeta(FunnelEvent::SEARCH, 7, 8),
+            'topEmpty'     => FunnelEvent::byMeta(FunnelEvent::SEARCH_EMPTY, 7, 8),
+            'paywallSplit' => FunnelEvent::byMeta(FunnelEvent::PAYWALL_SEEN, 7),
+            'tierSplit'    => FunnelEvent::byMeta(FunnelEvent::UPGRADE_CLICK, 7),
+            'topVideos'    => FunnelEvent::topVideos(7, 5),
+            'freshness'    => FunnelEvent::freshness(),
+            'totalAll'     => FunnelEvent::totalAll(),
         ]);
     }
 

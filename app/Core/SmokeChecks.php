@@ -1479,7 +1479,9 @@ class SmokeChecks
             // (public/assets/css/user.css) and the rest are component styles
             // that move to the stylesheets as the admin tables are rebuilt.
             // The number may only go DOWN.
-            $limit = 847;
+            // 847 -> 804 when the Funnel page's 43 inline styles became
+            // classes in admin.css.
+            $limit = 804;
             $count = 0;
             $files = array_merge(glob($root . '/views/*.php') ?: [], glob($root . '/views/*/*.php') ?: []);
             foreach ($files as $file) {
@@ -11870,6 +11872,53 @@ $add('smoke.ap.wall_promotion', 'Smoke · Auto Poster', 'Successful recommendati
 
             return $problems === []
                 ? $ok('the landing rails, the header suggestions and the filter chips are wired')
+                : $bad(implode('; ', $problems));
+        });
+
+        $add('smoke.usability.funnel_stats', 'Smoke · Usability', 'The funnel page reports per-day activity, guests vs members, searches, tiers and videos', static function () use ($root, $read, $ok, $bad): array {
+            $model = (string) $read($root . '/app/Models/FunnelEvent.php');
+            $ctrl  = (string) $read($root . '/app/Controllers/AdminController.php');
+            $view  = (string) $read($root . '/views/admin/funnel.php');
+            $problems = [];
+
+            // The new model surface. counts() gained the offset that makes a
+            // period-over-period delta possible.
+            foreach (['function counts(int $days = 7, int $offsetDays = 0)', 'function audience(', 'function daily(', 'function byMeta(', 'function topVideos(', 'function freshness('] as $needle) {
+                if (strpos($model, $needle) === false) {
+                    $problems[] = 'FunnelEvent is missing ' . $needle;
+                }
+            }
+
+            // The controller must feed every block on the page.
+            foreach (["'audience'", "'daily'", "'topSearches'", "'topEmpty'", "'paywallSplit'", "'tierSplit'", "'topVideos'", "'freshness'", "'ratesMonth'"] as $needle) {
+                if (strpos($ctrl, $needle) === false) {
+                    $problems[] = 'AdminController::funnel() must pass ' . $needle;
+                }
+            }
+            if (strpos($ctrl, 'FunnelEvent::counts(7, 7)') === false) {
+                $problems[] = 'the cards need the previous seven days (counts(7, 7)) for a delta';
+            }
+
+            // And the view must actually render them.
+            foreach (['Daily activity', 'Most searched', 'Found nothing', 'Where the wall is seen', 'Upgrade clicks by tier', 'Video engagement', 'funnel-progress', 'funnel-delta'] as $needle) {
+                if (strpos($view, $needle) === false) {
+                    $problems[] = 'the funnel view is missing ' . $needle;
+                }
+            }
+
+            // The page carries no inline styles: its look lives in admin.css.
+            if (preg_match('/\sstyle="/', $view)) {
+                $problems[] = 'views/admin/funnel.php must not carry inline styles (use the funnel classes in admin.css)';
+            }
+            $css = (string) $read($root . '/public/assets/css/admin.css');
+            foreach (['.admin-theme .funnel-table', '.admin-theme .funnel-progress', '.admin-theme .funnel-delta.up', '.admin-theme .funnel-split'] as $needle) {
+                if (strpos($css, $needle) === false) {
+                    $problems[] = 'admin.css must define ' . $needle;
+                }
+            }
+
+            return $problems === []
+                ? $ok('per-day chart, guest/member split, search terms, tiers, top videos and a freshness line')
                 : $bad(implode('; ', $problems));
         });
 

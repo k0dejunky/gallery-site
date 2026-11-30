@@ -2015,6 +2015,117 @@ class TestSuite
             }
         });
 
+        $add('db.funnel_stats', 'Database', 'the funnel reports per-day activity, guests vs members, search terms, tiers and the top videos', function () {
+            try {
+                if (Database::connection()->getAttribute(\PDO::ATTR_DRIVER_NAME) !== 'mysql') {
+                    return ['pass' => true, 'detail' => 'sqlite driver: nothing to prove'];
+                }
+
+                $pdo = Database::connection();
+                $own = !$pdo->inTransaction();
+                if ($own) {
+                    $pdo->beginTransaction();
+                }
+
+                try {
+                    $token = 'ZQFN' . bin2hex(random_bytes(4));
+                    $photo = (int) Database::run('SELECT id FROM photos ORDER BY id LIMIT 1')->fetchColumn();
+                    if ($photo <= 0) {
+                        return ['pass' => false, 'detail' => 'no photo row to attach a video event to'];
+                    }
+
+                    // Everything is asserted as a DELTA: the table is live on a
+                    // real box and already holds events from real visitors.
+                    $before    = \App\Models\FunnelEvent::counts(1);
+                    $audBefore = \App\Models\FunnelEvent::audience(1);
+                    $dayBefore = \App\Models\FunnelEvent::daily(1);
+                    $dayBeforeTotal = (int) ($dayBefore[array_key_last($dayBefore)]['total'] ?? 0);
+
+                    $ins = static function (string $name, ?int $uid, string $meta): void {
+                        Database::run(
+                            'INSERT INTO funnel_events (name, user_id, meta, created_at) VALUES (?, ?, ?, NOW())',
+                            [$name, $uid, $meta]
+                        );
+                    };
+
+                    $ins('search', null, $token);
+                    $ins('search', 1, $token);
+                    $ins('search_empty', null, $token . 'miss');
+                    $ins('paywall_seen', 1, 'video');
+                    $ins('upgrade_click', 1, '2');
+                    $ins('video_start', 1, (string) $photo);
+                    $ins('video_finish', 1, (string) $photo);
+                    $ins('chat_send', 1, '');
+                    $ins('chat_reply', 1, '');
+
+                    $after = \App\Models\FunnelEvent::counts(1);
+                    $delta = [];
+                    foreach ($after as $name => $n) {
+                        $delta[$name] = $n - (int) ($before[$name] ?? 0);
+                    }
+
+                    $audAfter = \App\Models\FunnelEvent::audience(1);
+                    $dayAfter = \App\Models\FunnelEvent::daily(1);
+                    $dayAfterTotal = (int) ($dayAfter[array_key_last($dayAfter)]['total'] ?? 0);
+
+                    $searches = \App\Models\FunnelEvent::byMeta(\App\Models\FunnelEvent::SEARCH, 1);
+                    $tiers    = \App\Models\FunnelEvent::byMeta(\App\Models\FunnelEvent::UPGRADE_CLICK, 1);
+                    $videos   = \App\Models\FunnelEvent::topVideos(1, 10);
+                    $fresh    = \App\Models\FunnelEvent::freshness();
+
+                    $term = null;
+                    foreach ($searches as $row) {
+                        if ($row['meta'] === $token) {
+                            $term = $row['n'];
+                        }
+                    }
+                    $tier = 0;
+                    foreach ($tiers as $row) {
+                        if ($row['meta'] === '2') {
+                            $tier = $row['n'];
+                        }
+                    }
+                    $video = null;
+                    foreach ($videos as $row) {
+                        if ((int) $row['id'] === $photo) {
+                            $video = $row;
+                        }
+                    }
+
+                    $checks = [
+                        'search +2'    => ($delta['search'] ?? 0) === 2,
+                        'empty +1'     => ($delta['search_empty'] ?? 0) === 1,
+                        'paywall +1'   => ($delta['paywall_seen'] ?? 0) === 1,
+                        'upgrade +1'   => ($delta['upgrade_click'] ?? 0) === 1,
+                        'video +1/+1'  => ($delta['video_start'] ?? 0) === 1 && ($delta['video_finish'] ?? 0) === 1,
+                        'chat +1/+1'   => ($delta['chat_send'] ?? 0) === 1 && ($delta['chat_reply'] ?? 0) === 1,
+                        'guest split'  => ($audAfter['search']['guests'] - $audBefore['search']['guests']) === 1
+                                       && ($audAfter['search']['members'] - $audBefore['search']['members']) === 1,
+                        'day total +9' => ($dayAfterTotal - $dayBeforeTotal) === 9,
+                        'search meta'  => $term === 2,
+                        'tier meta'    => $tier >= 1,
+                        'top video'    => $video !== null && $video['started'] >= 1 && $video['finished'] >= 1,
+                        'freshness'    => $fresh['at'] !== null && $fresh['age'] !== null,
+                        'total all'    => \App\Models\FunnelEvent::totalAll() >= 9,
+                    ];
+                    $failed = array_keys(array_filter($checks, static fn (bool $v): bool => !$v));
+
+                    return [
+                        'pass'   => $failed === [],
+                        'detail' => $failed === []
+                            ? 'counts, audience, daily, byMeta, topVideos and freshness all moved'
+                            : 'failed: ' . implode(', ', $failed),
+                    ];
+                } finally {
+                    if ($own && $pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+                }
+            } catch (\Throwable $ex) {
+                return ['pass' => false, 'detail' => $ex->getMessage()];
+            }
+        });
+
         $add('db.refund_request_cycle', 'Database', 'a member can see every charge, ask for a refund of one, withdraw it, and only the owner or an admin can decide it', function () {
             try {
                 if (Database::connection()->getAttribute(\PDO::ATTR_DRIVER_NAME) !== 'mysql') {

@@ -3674,3 +3674,104 @@ th.adm-inline-pending {
     .page-site-editor #se-root.se-show-templates #se-right-panel{display:flex!important;right:0!important;left:auto!important}
     .page-site-editor #se-frame-wrap{top:44px!important}
 }
+
+/* ---------- Funnel page ------------------------------------------------
+   The page is data-dense (a KPI band, four tables, two ranked lists), so it
+   carries its own classes instead of inline styles - smoke.ui.inline_style_
+   ratchet counts those and may only go down. */
+.admin-theme .funnel-note {
+    margin: .4rem 0 0;
+    font-size: .76rem;
+    line-height: 1.35;
+    color: var(--adm-text-faint);
+}
+.admin-theme .funnel-delta { font-weight: 700; }
+.admin-theme .funnel-delta.up { color: var(--adm-ok); }
+.admin-theme .funnel-delta.down { color: var(--adm-err); }
+.admin-theme .funnel-delta.flat { color: var(--adm-text-faint); }
+
+.admin-theme .funnel-table { width: 100%; }
+.admin-theme .funnel-table.wide { min-width: 520px; }
+.admin-theme .funnel-day { white-space: nowrap; }
+.admin-theme .funnel-list { width: 100%; }
+.admin-theme .funnel-list td:last-child { width: 5rem; font-variant-numeric: tabular-nums; }
+
+/* The shared wrapper brings its own card; inside a .sys-card that would be a
+   card in a card. Neutralise it, keep the scrollport. */
+.admin-theme .funnel-scroll {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    margin-bottom: 0;
+    overflow-x: auto;
+}
+
+/* A bar that needs no inline width: <progress> carries max/value. */
+.admin-theme .funnel-progress {
+    display: block;
+    width: 100%;
+    height: 4px;
+    margin-top: 3px;
+    border: 0;
+    border-radius: 2px;
+    appearance: none;
+    -webkit-appearance: none;
+    background: var(--adm-surface-2);
+}
+.admin-theme .funnel-progress::-webkit-progress-bar {
+    background: var(--adm-surface-2);
+    border-radius: 2px;
+}
+.admin-theme .funnel-progress::-webkit-progress-value {
+    background: var(--adm-accent);
+    border-radius: 2px;
+}
+.admin-theme .funnel-progress::-moz-progress-bar {
+    background: var(--adm-accent);
+    border-radius: 2px;
+}
+
+.admin-theme .funnel-hint { font-size: .8rem; margin: .6rem 0 0; }
+.admin-theme .funnel-empty { margin: 0; }
+.admin-theme .funnel-foot {
+    font-size: .78rem;
+    margin: 1rem 0 0;
+    padding-top: .7rem;
+    border-top: 1px solid var(--adm-border);
+}
+
+/* The admin main column centres every table's last cell; a numeric column
+   must stay right-aligned. Higher specificity than that base rule. */
+.admin-theme .admin-main .funnel-table td.num,
+.admin-theme .admin-main .funnel-list td.num {
+    text-align: right;
+}
+
+/* A card inside a grid already has the grid's gap; its own bottom margin
+   would double the space under the shorter column. */
+.admin-theme .stats-grid > .sys-card { margin-bottom: 0; }
+.admin-theme .funnel-actions {
+    display: flex;
+    gap: .5rem;
+    flex-wrap: wrap;
+    margin: .75rem 0 1.25rem;
+}
+.admin-theme .funnel-legend {
+    font-size: .86rem;
+    line-height: 1.55;
+    margin: 0;
+    padding-left: 1.1rem;
+}
+
+/* Events is the wide table (five columns), Rates is narrow (three). An even
+   split wrapped every event label onto three lines. */
+.admin-theme .funnel-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+}
+@media (max-width: 1100px) {
+    .admin-theme .funnel-split { grid-template-columns: 1fr; }
+}
