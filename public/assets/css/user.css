@@ -100,11 +100,11 @@ body.bottom-more-open{overflow:hidden}
 .card-compact .card-link{display:block;text-decoration:none;color:inherit}
 .card-compact h2{margin:.4rem 0 0;font-size:var(--font-size-base);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card-media-count{margin:.15rem 0 0;font-size:var(--font-size-sm)}
-.card-details{padding-top:.35rem;border-top:1px solid var(--card-border);margin-top:.35rem}
+.card-details{padding:0 .9rem;border-top:1px solid var(--card-border);margin-top:.35rem}
 .card-details .card-desc{margin:0 0 .25rem;font-size:var(--font-size-sm);color:var(--card-text-color)}
 .card-details .card-date{margin:0 0 .25rem;font-size:var(--font-size-xs)}
 .card-details .card-cats{margin-top:.25rem}
-.card-expand-btn{display:block;width:100%;margin:0;padding:.3rem 0;border:none;background:none;color:var(--link-color);font-size:var(--font-size-sm);cursor:pointer;text-align:center}
+.card-expand-btn{display:block;width:100%;margin:.4rem .9rem .6rem;padding:.3rem 0;border:none;background:none;color:var(--link-color);font-size:var(--font-size-sm);cursor:pointer;text-align:center}
 .card-expand-btn:hover{color:var(--chip-active-color);text-decoration:underline}
 .card-compact .favorite-toggle{margin-top:auto;padding-top:.35rem;text-align:center}
 
@@ -1152,7 +1152,10 @@ body.site-compact .home-layout { grid-template-columns: 224px minmax(0, 1fr); }
 /* ---------- The "locked" mark on a gallery card ---------------------------
    A gallery the member cannot open yet says so on the card, so the click
    is not a dead end. The chip carries the tier it needs. */
-.card-lock-line{display:flex;align-items:center;gap:.45rem;margin:.15rem 0 .25rem}
+.card-lock-line{display:flex;align-items:center;gap:.45rem;margin:0 0 .3rem}
+.card-lock-block{padding:.5rem .9rem 0}
+.card-fav-row{padding:0 .9rem .6rem}
+.card-placeholder{position:absolute;inset:0;width:100%;height:100%}
 .card-lock{
     display:inline-flex;align-items:center;padding:.05rem .4rem;border-radius:999px;
     background:var(--bubble-border,#2a1638);color:var(--bubble-text,#f5edf7);

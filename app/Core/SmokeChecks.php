@@ -1479,9 +1479,10 @@ class SmokeChecks
             // (public/assets/css/user.css) and the rest are component styles
             // that move to the stylesheets as the admin tables are rebuilt.
             // The number may only go DOWN.
-            // 847 -> 804 when the Funnel page's 43 inline styles became
-            // classes in admin.css.
-            $limit = 804;
+            // 847 -> 804 (Funnel page classes) -> 797 (the gallery card's 7
+            // attributes became classes; the partial renders ~600 of them on a
+            // listing page, so this batch removes the largest runtime count).
+            $limit = 797;
             $count = 0;
             $files = array_merge(glob($root . '/views/*.php') ?: [], glob($root . '/views/*/*.php') ?: []);
             foreach ($files as $file) {

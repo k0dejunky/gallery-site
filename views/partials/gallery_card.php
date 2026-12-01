@@ -59,7 +59,7 @@ $asyncDecodeAttr    = $heroCard ? '' : ' decoding="async"';
     <a class="card-link" href="<?= e($galleryUrl) ?>">
         <div class="card-media">
             <?php if ($cover === null): ?>
-                <svg class="card-placeholder" viewBox="0 0 400 300" role="img" aria-label="No photos yet" style="position:absolute;inset:0;width:100%;height:100%;">
+                <svg class="card-placeholder" viewBox="0 0 400 300" role="img" aria-label="No photos yet">
                     <rect width="400" height="300" fill="var(--surface-2)"/>
                     <rect x="130" y="102" width="140" height="96" rx="12" fill="none" stroke="var(--border)" stroke-width="8"/>
                     <circle cx="185" cy="145" r="14" fill="var(--purple-500)"/>
@@ -105,14 +105,14 @@ $asyncDecodeAttr    = $heroCard ? '' : ' decoding="async"';
         </div>
     </a>
     <?php if ($isLocked || $ppvPrice !== null): ?>
-        <div style="padding:.5rem .9rem 0;">
+        <div class="card-lock-block">
             <?php if ($isLocked): ?>
-                <p class="card-lock-line" style="margin:0 0 .3rem;">
+                <p class="card-lock-line">
                     <span class="card-lock"><?= e(\App\Models\Subscription::levelLabel($lockLevel)) ?></span>
                     <a class="card-lock-cta" href="<?= e(url('/membership')) ?>">View membership</a>
                 </p>
             <?php elseif ($ppvPrice !== null): ?>
-                <p class="card-lock-line" style="margin:0 0 .3rem;">
+                <p class="card-lock-line">
                     <span class="card-lock">Pay to unlock</span>
                     <span class="card-lock-price">$<?= e(number_format($ppvPrice, 2)) ?></span>
                 </p>
@@ -120,7 +120,7 @@ $asyncDecodeAttr    = $heroCard ? '' : ' decoding="async"';
         </div>
     <?php endif; ?>
     <?php if ($hasDetails): ?>
-    <div class="card-details" id="<?= e($cardId) ?>-details" hidden style="padding:0 .9rem;">
+    <div class="card-details" id="<?= e($cardId) ?>-details" hidden>
         <?php if (($gallery['description'] ?? '') !== ''): ?>
             <p class="card-desc"><?= e($gallery['description']) ?></p>
         <?php endif; ?>
@@ -133,10 +133,10 @@ $asyncDecodeAttr    = $heroCard ? '' : ' decoding="async"';
             <?php endforeach; ?>
         </div>
     </div>
-    <button class="card-expand-btn" type="button" data-target="<?= e($cardId) ?>-details" aria-expanded="false" aria-controls="<?= e($cardId) ?>-details" style="margin:.4rem .9rem .6rem;">Show more</button>
+    <button class="card-expand-btn" type="button" data-target="<?= e($cardId) ?>-details" aria-expanded="false" aria-controls="<?= e($cardId) ?>-details">Show more</button>
     <?php endif; ?>
     <?php if (!empty($currentUser) && !empty($hasActive)): ?>
-        <div style="padding:0 .9rem .6rem;">
+        <div class="card-fav-row">
             <button type="button" class="btn btn-sm btn-outline favorite-toggle<?= $isFavorite ? ' is-favorite' : '' ?>"
                     data-gallery-id="<?= (int) $gallery['id'] ?>"
                     data-csrf="<?= e(\App\Core\Csrf::token()) ?>"
