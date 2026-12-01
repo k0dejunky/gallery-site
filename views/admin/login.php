@@ -18,7 +18,7 @@ $flash = \App\Core\Flash::all();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Login — <?= e(config('app.site_name')) ?></title>
-    <style>
+    <style nonce="<?= csp_nonce() ?>">
 <?= \App\Models\Theme::css(\App\Models\Theme::SCOPE_ADMIN, ':root') ?>
         body { font-family: sans-serif; max-width: 520px; margin: 3rem auto; padding: 0 1rem; background: var(--pink-200, #f9a8d4); color: #3b0764; }
         .title-header { text-align: center; margin-bottom: 1.25rem; }

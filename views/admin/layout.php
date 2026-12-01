@@ -136,7 +136,7 @@ $icon = static fn (string $name): string => \App\Core\Icon::svg($name);
          Without this link the font-family declarations below fall back to
          the system stack - the faces never load on /admin. -->
     <link rel="stylesheet" href="<?= e(asset_url('/assets/css/fonts.css')) ?>">
-    <style>
+    <style nonce="<?= csp_nonce() ?>">
     <?= \App\Models\Theme::css(\App\Models\Theme::SCOPE_ADMIN) ?>
     <?= \App\Models\Theme::cssLayout(\App\Models\Theme::SCOPE_ADMIN) ?>
         body.admin-theme { font-size: var(--font-size-base); line-height: var(--line-height); }
@@ -168,7 +168,6 @@ if (preg_match('#/admin/([a-z0-9-]+)#', (string) ($current ?? ''), $m)) {
             <button type="submit" class="btn btn-sm" style="background:var(--adm-surface);color:var(--adm-err-deep);">Return to admin</button>
         </form>
     </div>
-    <style>.impersonating .title-header { display: none; }</style>
 <?php endif; ?>
     <div class="admin-shell" data-se-move-key="shell">
         <div class="nav-backdrop" id="nav-backdrop" aria-hidden="true" data-se-move-key="nav-backdrop"></div>

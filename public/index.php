@@ -170,13 +170,30 @@ $request = new Request();
 // Every server-rendered <script> carries the nonce; PayPal/Braintree/GTM
 // domains remain listed for the strict-dynamic fallback.
 // Violations still post to the collector so tuning stays data-driven.
+// Style policy. Elements (<style>) require the request nonce, so an
+// injected stylesheet is dead even though the ~800 style="" attributes are
+// still allowed by style-src-attr while the migration finishes. The legacy
+// `style-src 'self' 'unsafe-inline'` stays as the fallback for browsers that
+// do not implement style-src-elem (Safari): there it keeps today's behaviour
+// instead of breaking the page.
+//
+// The payment pages are EXEMPT. The PayPal SDK injects four of its own
+// <style> elements with no nonce, and a third party cannot be nonced.
+$paymentStylePage = in_array($request->uri(), ['/membership', '/membership/my'], true);
+$styleSrc = $paymentStylePage
+    ? "style-src 'self' 'unsafe-inline'; "
+    : "style-src 'self' 'unsafe-inline'; "
+        . "style-src-elem 'self' 'nonce-" . CSP_NONCE . "'; "
+        . "style-src-attr 'unsafe-inline'; ";
+
 if (!headers_sent() && defined('CSP_NONCE')) {
     header(
         "Content-Security-Policy: default-src 'self'; "
         . "script-src 'self' 'nonce-" . CSP_NONCE . "' 'strict-dynamic' "
         . 'https://www.googletagmanager.com https://js.braintreegateway.com https://assets.braintreegateway.com https://www.paypal.com; '
         . "object-src 'none'; base-uri 'self'; form-action 'self'; "
-        . "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: "
+        . $styleSrc
+        . "img-src 'self' data: blob: "
         . 'https://www.paypalobjects.com https://www.paypal.com; '
         . "font-src 'self' data: https://assets.braintreegateway.com; "
         . "media-src 'self' blob:; connect-src 'self' "

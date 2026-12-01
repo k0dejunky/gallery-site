@@ -17,7 +17,7 @@ $planId    = (int) $plan['id'];
 <meta name="robots" content="noindex, nofollow">
 <meta name="description" content="Secure checkout for your <?= e($plan['name']) ?> membership.">
 <title>Checkout — <?= $planName ?></title>
-<style>
+<style nonce="<?= csp_nonce() ?>">
 :root {
     --purple-900:#f5edf7;--purple-800:#ffffff;--purple-700:#b9a0c4;--purple-600:#d946ef;
     --purple-500:#e879f9;--purple-400:#e9aefc;--purple-300:#c084fc;

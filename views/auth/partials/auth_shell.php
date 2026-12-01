@@ -10,7 +10,7 @@
  *   $authLinksHtml — the footer link line (raw HTML)
  */
 ?>
-<style>
+<style nonce="<?= csp_nonce() ?>">
     .auth-splash { align-items: center; gap: var(--spacing-lg); }
     .auth-splash .auth-panel { flex: 0 1 auto; width: auto; max-width: 520px; }
     .auth-splash-side { flex: 1 1 300px; }

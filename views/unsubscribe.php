@@ -20,7 +20,7 @@ $siteName = (string) config('app.site_name');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Unsubscribed — <?= e($siteName) ?></title>
-    <style>
+    <style nonce="<?= csp_nonce() ?>">
         body { margin: 0; padding: 0; background: #f7dfea; font-family: Arial, Helvetica, sans-serif; color: #3b2550; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
         .card { background: #fff; border: 1px solid #e9c3d6; border-radius: 12px; max-width: 420px; width: 100%; padding: 32px 28px; text-align: center; box-sizing: border-box; }
         h1 { font-size: 22px; margin: 0 0 10px; }

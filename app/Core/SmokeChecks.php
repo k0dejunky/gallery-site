@@ -7163,6 +7163,70 @@ class SmokeChecks
         foreach ((array) glob("$root/app/**/*.php") as $p) {
             if (is_file($p)) $secAppPhp .= "\n" . (string) file_get_contents($p);
         }
+        $add('smoke.sec.style_elements_are_nonce', 'Smoke · Security', 'Every <style> element carries the CSP nonce', static function () use ($root, $ok, $bad): array {
+            // style-src-elem drops 'unsafe-inline', so an element without the
+            // nonce is dead. Nonce every one, or an injected stylesheet gets a
+            // free pass on a page that still expects its own.
+            $problems = [];
+            $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root . '/views'));
+            foreach ($files as $file) {
+                if (!$file->isFile() || $file->getExtension() !== 'php') {
+                    continue;
+                }
+                $rel = str_replace($root . '/views/', '', $file->getPathname());
+                if (strpos($rel, 'emails/') === 0) {
+                    continue;   // email clients need their own inline CSS
+                }
+                $src = (string) file_get_contents($file->getPathname());
+                // ignore prose mentions in comments
+                $src = (string) preg_replace('~/\*.*?\*/~s', '', $src);
+                $src = (string) preg_replace('~^\s*//.*$~m', '', $src);
+                $src = (string) preg_replace('~^\s*<\?php\s*//.*$~m', '', $src);
+                if (preg_match_all('/<style(\s[^>]*)?>/i', $src, $m)) {
+                    foreach ($m[0] as $tag) {
+                        if (stripos($tag, 'nonce=') === false) {
+                            $problems[] = $rel . ' has a <style> without a nonce';
+                            break;
+                        }
+                    }
+                }
+            }
+
+            return $problems === []
+                ? $ok('every style element is nonced')
+                : $bad(implode('; ', $problems));
+        });
+
+        $add('smoke.sec.csp_style_elem', 'Smoke · Security', 'Element styles need the nonce; the payment pages keep the legacy policy', static function () use ($root, $ok, $bad): array {
+            // Stage A of the inline-style retirement: <style> elements are
+            // nonce-gated, style="" attributes are still allowed. PayPal's SDK
+            // injects nonce-less styles, so /membership and /membership/my are
+            // the ONLY paths allowed to keep the single-directive policy.
+            $index = (string) file_get_contents($root . '/public/index.php');
+            $problems = [];
+
+            foreach (["style-src-elem 'self' 'nonce-", "style-src-attr 'unsafe-inline'" , '$styleSrc'] as $needle) {
+                if (strpos($index, $needle) === false) {
+                    $problems[] = 'the CSP must carry ' . $needle;
+                }
+            }
+            if (strpos($index, "\$paymentStylePage = in_array(\$request->uri(), ['/membership', '/membership/my'], true);") === false) {
+                $problems[] = 'the payment-page exception must list exactly /membership and /membership/my';
+            }
+            // A widened exception (a wildcard, or an extra path) would quietly
+            // hand the old policy to pages that do not need it.
+            if (preg_match("/\\\$paymentStylePage = in_array\\([^,]+,\\s*\\[([^\\]]+)\\]/", $index, $m) === 1) {
+                $paths = array_filter(array_map('trim', explode(',', str_replace(["'", '"'], '', $m[1]))));
+                if ($paths !== ['/membership', '/membership/my']) {
+                    $problems[] = 'the style exception list grew: ' . implode(', ', $paths);
+                }
+            }
+
+            return $problems === []
+                ? $ok('element styles are nonce-gated; only the two payment paths are exempt')
+                : $bad(implode('; ', $problems));
+        });
+
         $add('smoke.sec.json_ld_escapes_tags', 'Smoke · Security', 'JSON-LD cannot be closed early by a gallery title', static function () use ($root, $read, $ok, $bad): array {
             // json_encode + JSON_UNESCAPED_SLASHES leaves "</script>" literal,
             // so a title containing it closed the JSON-LD element and injected

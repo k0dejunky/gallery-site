@@ -1,7 +1,7 @@
 <?php
 // Signup form — injected into the shared auth shell.
 ?>
-<style>
+<style nonce="<?= csp_nonce() ?>">
     .signup-grid { display: grid; grid-template-columns: 1fr; gap: 1.5rem; text-align: left; }
     .signup-grid input[type="text"], .signup-grid input[type="email"], .signup-grid input[type="password"], .signup-grid input[type="date"] { width: 100%; box-sizing: border-box; }
     .signup-grid input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity: 0.7; font-size: 1.1rem; }
