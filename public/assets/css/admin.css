@@ -3785,3 +3785,103 @@ th.adm-inline-pending {
     align-items: start;
 }
 .admin-theme .funnel-trio > .sys-card { margin-bottom: 0; }
+
+/* ---------- Dashboard block ------------------------------------------------
+   The dashboard carried 101 style attributes (62 distinct values). They are
+   all layout/typography one-offs, so they become a named block here; the few
+   DYNAMIC values use state classes (is-ok / is-err / is-warn / is-idle) or a
+   <progress> for the disk bars, never an interpolated style attribute. */
+.admin-theme .adm-kpi-value { font-size: 1.3rem; }
+/* A KPI number is a <b> inside .stat-card, and `.admin-theme .stat-card b`
+   (0,2,1) outranks a two-class rule - the number would render at the card's
+   25px instead of 1.3rem and shift the text inside the card. */
+.admin-theme .stat-card .adm-kpi-value { font-size: 1.3rem; }
+.admin-theme .adm-lead { font-size: 1.15rem; }
+.admin-theme .adm-row-between { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.admin-theme .adm-row { display: flex; flex-wrap: wrap; gap: 1.5rem; }
+.admin-theme .adm-row-start { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; margin-top: .75rem; }
+.admin-theme .adm-row-center { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: center; margin-top: .75rem; }
+.admin-theme .adm-row-top { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-top: .75rem; }
+.admin-theme .adm-grid-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; }
+.admin-theme .adm-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: .55rem 1.5rem; align-items: center; }
+.admin-theme .adm-h-sm { margin: 0 0 .35rem; font-size: .9rem; }
+.admin-theme .adm-h-xs { margin: 0 0 .35rem; font-size: .85rem; }
+.admin-theme .adm-h-sub { margin: 1.1rem 0 .5rem; font-size: .95rem; }
+.admin-theme .adm-mb-md { margin: 0 0 .75rem; }
+.admin-theme .adm-my-xs { margin: .25rem 0 .5rem; }
+.admin-theme .adm-my-md { margin: .75rem 0; }
+.admin-theme .adm-mt-sm { margin-top: var(--spacing-sm); }
+.admin-theme .adm-note { margin: .35rem 0 0; font-size: .85rem; }
+.admin-theme .adm-note-xs { margin: .35rem 0 0; font-size: .8rem; }
+.admin-theme .adm-note-md { margin: .6rem 0 0; font-size: .85rem; }
+.admin-theme .adm-note-tight { margin: .15rem 0 0; font-size: .8rem; }
+.admin-theme .adm-note-tight2 { margin: .15rem 0 .35rem; font-size: .8rem; }
+.admin-theme .adm-note-soft { margin: .5rem 0 0; font-size: .8rem; }
+.admin-theme .adm-note-soft2 { margin: .5rem 0 .35rem; font-size: .85rem; }
+.admin-theme .adm-cell-right { text-align: right; white-space: nowrap; }
+.admin-theme .adm-cell-9em { white-space: nowrap; width: 9em; }
+.admin-theme .adm-mono { font-family: monospace; font-size: .85rem; }
+.admin-theme .adm-trunc-220 { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-theme .adm-trunc-340 { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-theme .adm-w-640 { max-width: 640px; }
+.admin-theme .adm-w-680 { max-width: 680px; }
+.admin-theme .adm-w-760 { max-width: 760px; }
+.admin-theme .adm-table-auto { width: auto; }
+.admin-theme .adm-full { flex: 1 1 100%; margin: 0 0 .5rem; }
+.admin-theme .adm-col-180 { flex: 1 1 180px; min-width: 160px; }
+.admin-theme .adm-col-200 { flex: 1 1 200px; }
+.admin-theme .adm-col-240 { flex: 1 1 240px; min-width: 200px; }
+.admin-theme .adm-col-240b { flex: 1 1 240px; min-width: 220px; }
+.admin-theme .adm-col-260 { flex: 1 1 260px; min-width: 220px; }
+.admin-theme .adm-col-320 { flex: 1 1 320px; min-width: 260px; }
+.admin-theme .adm-col-320f { flex: 1 1 320px; min-width: 260px; max-width: 320px; }
+.admin-theme .adm-col-340 { flex: 1 1 340px; min-width: 280px; }
+.admin-theme .adm-col-400 { flex: 2 1 400px; min-width: 300px; }
+.admin-theme .adm-col-420 { flex: 2 1 420px; min-width: 320px; }
+.admin-theme .adm-col-520 { flex: 1 1 520px; min-width: 380px; }
+.admin-theme .adm-accent-bar { border-left: 4px solid var(--purple-400, #a855f7); }
+.admin-theme .adm-card-err { background: var(--adm-err-bg); }
+.admin-theme .adm-alert { border-radius: 8px; padding: .75rem 1rem; margin-bottom: 1rem; font-size: .9rem; }
+.admin-theme .adm-alert.is-err { background: var(--adm-err-bg); border: 1px solid var(--adm-err-border); color: var(--adm-err); }
+.admin-theme .adm-alert.is-warn { background: var(--adm-warn-bg); border: 1px solid var(--adm-warn-border); color: var(--adm-warn); }
+
+/* State colours: a dynamic value becomes a class, never an interpolated style. */
+.admin-theme .is-ok { color: var(--adm-ok); }
+.admin-theme .is-err { color: var(--adm-err); }
+.admin-theme .is-warn { color: var(--adm-warn); }
+.admin-theme .is-idle { color: var(--adm-text-faint); }
+.admin-theme .adm-border-ok { border-left: 4px solid var(--adm-ok); }
+.admin-theme .adm-border-err { border-left: 4px solid var(--adm-err); }
+.admin-theme .adm-border-warn { border-left: 4px solid var(--adm-warn); }
+.admin-theme .adm-border-idle { border-left: 4px solid var(--card-border, #ccc); }
+
+/* Disk legend: a fixed palette per slice (the colours used to be inline) and a
+   <progress> bar, which carries its own value - no width in CSS. */
+.admin-theme .adm-slice { display: flex; align-items: center; gap: .45rem; min-width: 0; }
+.admin-theme .adm-swatch { flex: 0 0 auto; width: .75rem; height: .75rem; border-radius: .2rem; display: inline-block; background: var(--slice-color, #888); }
+.admin-theme .adm-slice-label { flex: 0 0 auto; max-width: 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-theme .adm-slice-value { flex: 0 0 auto; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.admin-theme .adm-disk-bar { flex: 1 1 auto; min-width: 26px; height: .5rem; margin: 0; border: 0; border-radius: .25rem; appearance: none; -webkit-appearance: none; background: rgba(120, 120, 140, .15); overflow: hidden; }
+.admin-theme .adm-disk-bar::-webkit-progress-bar { background: rgba(120, 120, 140, .15); border-radius: .25rem; }
+.admin-theme .adm-disk-bar::-webkit-progress-value { background: var(--slice-color, #888); border-radius: .25rem; }
+.admin-theme .adm-disk-bar::-moz-progress-bar { background: var(--slice-color, #888); border-radius: .25rem; }
+.admin-theme .adm-slice-free { --slice-color: #16a34a; }
+.admin-theme .adm-slice-images { --slice-color: #0ea5e9; }
+.admin-theme .adm-slice-videos { --slice-color: #a855f7; }
+.admin-theme .adm-slice-web { --slice-color: #f97316; }
+.admin-theme .adm-slice-thumb { --slice-color: #eab308; }
+.admin-theme .adm-slice-pending { --slice-color: #d946ef; }
+.admin-theme .adm-slice-chat { --slice-color: #ec4899; }
+.admin-theme .adm-slice-previews { --slice-color: #14b8a6; }
+.admin-theme .adm-slice-exports { --slice-color: #84cc16; }
+.admin-theme .adm-slice-orphan { --slice-color: #10b981; }
+.admin-theme .adm-slice-backups { --slice-color: #f43f5e; }
+.admin-theme .adm-items-start { align-items: flex-start; }
+.admin-theme .adm-items-center { align-items: center; }
+.admin-theme .adm-slice-logs { --slice-color: #9ca3af; }
+.admin-theme .adm-slice-testruns { --slice-color: #a8a29e; }
+.admin-theme .adm-slice-config { --slice-color: #b45309; }
+.admin-theme .adm-slice-misc { --slice-color: #52525b; }
+.admin-theme .adm-slice-db { --slice-color: #f59e0b; }
+.admin-theme .adm-slice-ai { --slice-color: #22d3ee; }
+.admin-theme .adm-slice-os { --slice-color: #64748b; }

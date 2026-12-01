@@ -62,7 +62,7 @@ $attention = $attention ?? [];
      // a one-click retry instead of hiding them in the Auto Poster page. ?>
 <?php if (!empty($autopostFailed)): ?>
 <div class="sys-card u-mt-lg">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">
+    <div class="adm-row-between">
         <h2 class="u-m0">Auto-poster failures <span class="pill pill-err"><?= count($autopostFailed) ?> need attention</span></h2>
         <a href="<?= url('/admin/auto-poster') ?>" class="btn btn-sm">Auto Poster</a>
     </div>
@@ -73,10 +73,10 @@ $attention = $attention ?? [];
             <tr>
                 <td><?= (int) $item['id'] ?></td>
                 <td><?= e((string) $item['gallery_title']) ?></td>
-                <td style="max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="<?= e((string) $item['error']) ?>">
+                <td class="adm-trunc-340" title="<?= e((string) $item['error']) ?>">
                     <span class="pill pill-err">failed</span> <?= e((string) $item['error']) ?>
                 </td>
-                <td style="text-align:right;white-space:nowrap;">
+                <td class="adm-cell-right">
                     <form class="inline" method="post" action="<?= url('/admin/auto-poster/queue/retry') ?>" data-confirm="Retry post #<?= (int) $item['id'] ?> now?">
                         <?= csrf_field() ?>
                         <input type="hidden" name="queue_id" value="<?= (int) $item['id'] ?>">
@@ -133,8 +133,8 @@ $attention = $attention ?? [];
 <?php // Media statistics: total, queued (scheduled for future publish) and
     // currently-published photos/videos. ?>
 <div class="sys-card u-mt-lg">
-    <h2 style="margin:0 0 .75rem;">Media statistics</h2>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem;">
+    <h2 class="adm-mb-md">Media statistics</h2>
+    <div class="adm-grid-stats">
         <div class="stat-card"><b><?= number_format($summary['photos']) ?></b><small>Total Photos</small></div>
         <div class="stat-card"><b><?= number_format($summary['videos']) ?></b><small>Total Videos</small></div>
         <div class="stat-card"><b><?= number_format($summary['queued_photos']) ?></b><small>Queued Photos</small></div>
@@ -146,12 +146,12 @@ $attention = $attention ?? [];
 
 <?php // Gallery access-level breakdown: how many galleries are behind each tier. ?>
 <div class="sys-card u-mt-lg">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">
+    <div class="adm-row-between">
         <h2 class="u-m0">Galleries by access level</h2>
         <a href="<?= url('/admin/galleries/create') ?>" class="btn btn-sm">Gallery Management</a>
     </div>
-    <div style="display:flex;flex-wrap:wrap;gap:1.5rem;align-items:flex-start;margin-top:.75rem;">
-        <div style="flex:1 1 320px;min-width:260px;">
+    <div class="adm-row-start">
+        <div class="adm-col-320">
             <table>
                 <tbody>
                     <tr><td><b>Free</b> <span class="muted">(all registered users)</span></td><td class="u-right"><?= number_format($galleryLevels['levels'][0]) ?></td></tr>
@@ -162,9 +162,9 @@ $attention = $attention ?? [];
                 </tbody>
             </table>
         </div>
-        <div style="flex:1 1 240px;min-width:200px;">
-            <div class="stat-card" style="border-left:4px solid var(--purple-400,#a855f7);">
-                <b style="font-size:1.3rem;"><?= number_format($galleryLevels['total_gated']) ?></b>
+        <div class="adm-col-240">
+            <div class="stat-card adm-accent-bar">
+                <b class="adm-kpi-value"><?= number_format($galleryLevels['total_gated']) ?></b>
                 <small>Member-gated galleries (behind a paid tier)</small>
             </div>
         </div>
@@ -178,7 +178,7 @@ $attention = $attention ?? [];
     </div>
 <?php // Chat statistics: AI master switch, training queue, base model. ?>
 <div class="stat-cards u-mt-lg">
-    <div class="stat-card" style="border-left:4px solid <?= !empty($chatStats['aiEnabled']) ? 'var(--adm-ok)' : 'var(--adm-err)' ?>;">
+    <div class="stat-card <?= !empty($chatStats['aiEnabled']) ? 'adm-border-ok' : 'adm-border-err' ?>">
         <b><?= !empty($chatStats['aiEnabled']) ? 'ON' : 'OFF' ?></b>
         <small>AI master switch</small>
     </div>
@@ -191,11 +191,11 @@ $attention = $attention ?? [];
         <small>Pairs trained</small>
     </div>
     <div class="stat-card">
-        <b style="color:<?= !empty($chatStats['baseOnline']) ? 'var(--adm-ok)' : 'var(--adm-err)' ?>;"><?= !empty($chatStats['baseOnline']) ? 'Online' : 'Offline' ?></b>
+        <b class="<?= !empty($chatStats['baseOnline']) ? 'is-ok' : 'is-err' ?>"><?= !empty($chatStats['baseOnline']) ? 'Online' : 'Offline' ?></b>
         <small>Base AI status</small>
     </div>
-    <div class="stat-card" style="border-left:4px solid <?= !empty($liveStatus['live']) ? 'var(--adm-err)' : 'var(--card-border,#ccc)' ?>;">
-        <b style="color:<?= !empty($liveStatus['live']) ? 'var(--adm-err)' : 'var(--adm-text-faint)' ?>;"><?= !empty($liveStatus['live']) ? 'LIVE' : 'Offline' ?></b>
+    <div class="stat-card <?= !empty($liveStatus['live']) ? 'adm-border-err' : 'adm-border-idle' ?>">
+        <b class="<?= !empty($liveStatus['live']) ? 'is-err' : 'is-idle' ?>"><?= !empty($liveStatus['live']) ? 'LIVE' : 'Offline' ?></b>
         <small>Live stream</small>
     </div>
 </div>
@@ -206,70 +206,66 @@ $attention = $attention ?? [];
         <?php
             $diskFreePct = (float) $disk['free'] / (float) $disk['total'] * 100;
             if ($diskFreePct < 10): ?>
-            <div style="background:var(--adm-err-bg);border:1px solid var(--adm-err-border);color:var(--adm-err);border-radius:8px;padding:.75rem 1rem;margin-bottom:1rem;font-size:.9rem;">
+            <div class="adm-alert is-err">
                 <b>Danger:</b> only <?= number_format((float) $disk['free'] / 1073741824, 1) ?> GB free (<?= number_format($diskFreePct, 1) ?>%).
                 Free disk space is critically low — clean up or extend the volume soon.
             </div>
         <?php elseif ($diskFreePct < 25): ?>
-            <div style="background:var(--adm-warn-bg);border:1px solid var(--adm-warn-border);color:var(--adm-warn);border-radius:8px;padding:.75rem 1rem;margin-bottom:1rem;font-size:.9rem;">
+            <div class="adm-alert is-warn">
                 <b>Warning:</b> <?= number_format((float) $disk['free'] / 1073741824, 1) ?> GB free (<?= number_format($diskFreePct, 1) ?>%).
                 Consider cleaning up or extending storage.
             </div>
         <?php endif; ?>
     <?php endif; ?>
     <?php
-        $diskHelpers = [
-            'bar' => static fn (float $f): string => 'width:' . number_format($f / (float) $disk['total'] * 100, 2) . '%;',
-        ];
         $diskSlices = array_values(array_filter([
-            ['label' => 'Free disk',        'value' => (float) $disk['free'],         'color' => '#16a34a'],
-            ['label' => 'Images',           'value' => (float) $disk['images'],       'color' => '#0ea5e9'],
-            ['label' => 'Videos',           'value' => (float) $disk['videos'],       'color' => '#a855f7'],
-            ['label' => 'Web variants',     'value' => (float) $disk['web'],          'color' => '#f97316'],
-            ['label' => 'Thumb variants',   'value' => (float) $disk['thumb'],        'color' => '#eab308'],
-            ['label' => 'Pending uploads',  'value' => (float) $disk['pending'],      'color' => '#d946ef'],
-            ['label' => 'Chat media',       'value' => (float) $disk['chat'],         'color' => '#ec4899'],
-            ['label' => 'Sample previews',  'value' => (float) $disk['previews'],     'color' => '#14b8a6'],
-            ['label' => 'Video projects',   'value' => (float) $disk['exports'],      'color' => '#84cc16'],
-            ['label' => 'Orphan thumb cache','value' => (float) $disk['orphanThumbs'],'color' => '#10b981'],
-            ['label' => 'Backups',          'value' => (float) $disk['backups'],      'color' => '#f43f5e'],
-            ['label' => 'Logs',             'value' => (float) $disk['logs'],         'color' => '#9ca3af'],
-            ['label' => 'Test runs',        'value' => (float) $disk['testruns'],     'color' => '#a8a29e'],
-            ['label' => 'Config & state',   'value' => (float) $disk['config'],       'color' => '#b45309'],
-            ['label' => 'Misc storage',     'value' => (float) $disk['misc'],         'color' => '#52525b'],
-            ['label' => 'Database',         'value' => (float) $disk['db'],           'color' => '#f59e0b'],
-            ['label' => 'AI models',        'value' => (float) $disk['ai'],           'color' => '#22d3ee'],
-            ['label' => 'OS',               'value' => (float) $disk['os'],           'color' => '#64748b'],
+            ['key' => 'free', 'label' => 'Free disk',        'value' => (float) $disk['free'],         'color' => '#16a34a'],
+            ['key' => 'images', 'label' => 'Images',           'value' => (float) $disk['images'],       'color' => '#0ea5e9'],
+            ['key' => 'videos', 'label' => 'Videos',           'value' => (float) $disk['videos'],       'color' => '#a855f7'],
+            ['key' => 'web', 'label' => 'Web variants',     'value' => (float) $disk['web'],          'color' => '#f97316'],
+            ['key' => 'thumb', 'label' => 'Thumb variants',   'value' => (float) $disk['thumb'],        'color' => '#eab308'],
+            ['key' => 'pending', 'label' => 'Pending uploads',  'value' => (float) $disk['pending'],      'color' => '#d946ef'],
+            ['key' => 'chat', 'label' => 'Chat media',       'value' => (float) $disk['chat'],         'color' => '#ec4899'],
+            ['key' => 'previews', 'label' => 'Sample previews',  'value' => (float) $disk['previews'],     'color' => '#14b8a6'],
+            ['key' => 'exports', 'label' => 'Video projects',   'value' => (float) $disk['exports'],      'color' => '#84cc16'],
+            ['key' => 'orphan', 'label' => 'Orphan thumb cache','value' => (float) $disk['orphanThumbs'],'color' => '#10b981'],
+            ['key' => 'backups', 'label' => 'Backups',          'value' => (float) $disk['backups'],      'color' => '#f43f5e'],
+            ['key' => 'logs', 'label' => 'Logs',             'value' => (float) $disk['logs'],         'color' => '#9ca3af'],
+            ['key' => 'testruns', 'label' => 'Test runs',        'value' => (float) $disk['testruns'],     'color' => '#a8a29e'],
+            ['key' => 'config', 'label' => 'Config & state',   'value' => (float) $disk['config'],       'color' => '#b45309'],
+            ['key' => 'misc', 'label' => 'Misc storage',     'value' => (float) $disk['misc'],         'color' => '#52525b'],
+            ['key' => 'db', 'label' => 'Database',         'value' => (float) $disk['db'],           'color' => '#f59e0b'],
+            ['key' => 'ai', 'label' => 'AI models',        'value' => (float) $disk['ai'],           'color' => '#22d3ee'],
+            ['key' => 'os', 'label' => 'OS',               'value' => (float) $disk['os'],           'color' => '#64748b'],
         ], static fn (array $s): bool => (float) $s['value'] > 0));
     ?>
     <div class="sys-card u-mt-lg">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">
+        <div class="adm-row-between">
             <h2 class="u-m0">Disk space</h2>
             <span class="muted u-fs-085">
                 <?= format_bytes((float) $disk['total']) ?> total · <?= format_bytes((float) $disk['free']) ?> free
             </span>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:1.5rem;align-items:center;margin-top:.75rem;">
-            <div style="flex:1 1 320px;min-width:260px;max-width:320px;">
+        <div class="adm-row-center">
+            <div class="adm-col-320f">
                 <?= \App\Core\Charts::pie($diskSlices, 260, 260, static fn (float $b): string => format_bytes($b), 'Storage by folder') ?>
             </div>
-            <div style="flex:1 1 520px;min-width:380px;">
-                <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:.55rem 1.5rem;align-items:center;">
+            <div class="adm-col-520">
+                <div class="adm-grid-2">
                     <?php foreach ($diskSlices as $slice): ?>
-                        <div style="display:flex;align-items:center;gap:.45rem;min-width:0;">
-                            <i style="flex:0 0 auto;width:.75rem;height:.75rem;border-radius:.2rem;background:<?= e($slice['color']) ?>;display:inline-block;"></i>
-                            <span style="flex:0 0 auto;max-width:7rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="<?= e($slice['label']) ?>"><?= e($slice['label']) ?></span>
-                            <div style="flex:1 1 auto;min-width:26px;height:.5rem;background:rgba(120,120,140,.15);border-radius:.25rem;overflow:hidden;">
-                                <div style="<?= $diskHelpers['bar']((float) $slice['value']) ?>;height:100%;background:<?= e($slice['color']) ?>;"></div>
-                            </div>
-                            <b style="flex:0 0 auto;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;">
+                        <div class="adm-slice">
+                            <i class="adm-swatch adm-slice-<?= e($slice['key']) ?>"></i>
+                            <span class="adm-slice-label" title="<?= e($slice['label']) ?>"><?= e($slice['label']) ?></span>
+                            <progress class="adm-disk-bar adm-slice-<?= e($slice['key']) ?>"
+                                      value="<?= (float) $slice['value'] ?>" max="<?= max(1.0, (float) $disk['total']) ?>"></progress>
+                            <b class="adm-slice-value">
                                 <?= format_bytes((float) $slice['value']) ?>
                                 <span class="muted u-fs-078">(<?= number_format((float) $slice['value'] / (float) $disk['total'] * 100, 1) ?>%)</span>
                             </b>
                         </div>
                     <?php endforeach; ?>
                 </div>
-                <p class="muted" style="margin:.6rem 0 0;font-size:.85rem;">
+                <p class="muted adm-note-md">
                     Images/Videos = original uploads; Web/Thumb variants = the generated display copies.
                     Pending uploads, chat media, sample previews, video projects, orphan thumb cache,
                     logs, test runs and config/state are separate site-storage slices.
@@ -282,8 +278,8 @@ $attention = $attention ?? [];
 
 <div class="stat-cards u-mt-lg">
     <?php if ((int) $security['locked_ips'] > 0 || (int) $security['locked_pairs'] > 0): ?>
-        <div class="stat-card" style="background:var(--adm-err-bg);">
-            <b style="color:var(--adm-err);font-size:1.3rem;"><?= count($security['locked_ips']) + count($security['locked_pairs']) ?></b>
+        <div class="stat-card adm-card-err">
+            <b class="adm-kpi-value is-err"><?= count($security['locked_ips']) + count($security['locked_pairs']) ?></b>
             <small>Active lockouts (last <?= (int) $security['window_min'] ?>m)</small>
         </div>
     <?php endif; ?>
@@ -303,20 +299,20 @@ $attention = $attention ?? [];
 
 <?php if (!empty($security['locked_ips']) || !empty($security['locked_pairs'])): ?>
 <div class="sys-card u-mt-lg">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">
+    <div class="adm-row-between">
         <h2 class="u-m0">Security — active lockouts</h2>
         <a href="<?= url('/admin/system') ?>" class="btn btn-sm">System → Security</a>
     </div>
-    <div style="display:flex;flex-wrap:wrap;gap:1.5rem;margin-top:.75rem;">
+    <div class="adm-row-top">
         <?php if (!empty($security['locked_ips'])): ?>
-            <div style="flex:1 1 200px;">
-                <h3 style="margin:0 0 .35rem;font-size:.9rem;">Locked IPs</h3>
+            <div class="adm-col-200">
+                <h3 class="adm-h-sm">Locked IPs</h3>
                 <table class="u-w-full">
                     <tbody>
                     <?php foreach (array_slice($security['locked_ips'], 0, 5) as $row): ?>
                         <tr>
-                            <td class="muted" style="font-family:monospace;font-size:.85rem;"><?= e((string) $row['ip']) ?></td>
-                            <td style="text-align:right;white-space:nowrap;"><b><?= (int) $row['c'] ?></b> fails</td>
+                            <td class="muted adm-mono"><?= e((string) $row['ip']) ?></td>
+                            <td class="adm-cell-right"><b><?= (int) $row['c'] ?></b> fails</td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>
@@ -324,15 +320,15 @@ $attention = $attention ?? [];
             </div>
         <?php endif; ?>
         <?php if (!empty($security['locked_pairs'])): ?>
-            <div style="flex:1 1 200px;">
-                <h3 style="margin:0 0 .35rem;font-size:.9rem;">Locked email + IP pairs</h3>
+            <div class="adm-col-200">
+                <h3 class="adm-h-sm">Locked email + IP pairs</h3>
                 <table class="u-w-full">
                     <tbody>
                     <?php foreach (array_slice($security['locked_pairs'], 0, 5) as $row): ?>
                         <tr>
                             <td class="muted u-fs-085"><?= e((string) $row['email']) ?></td>
-                            <td class="muted" style="font-family:monospace;font-size:.85rem;"><?= e((string) $row['ip']) ?></td>
-                            <td style="text-align:right;white-space:nowrap;"><b><?= (int) $row['c'] ?></b></td>
+                            <td class="muted adm-mono"><?= e((string) $row['ip']) ?></td>
+                            <td class="adm-cell-right"><b><?= (int) $row['c'] ?></b></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>
@@ -379,29 +375,29 @@ $attention = $attention ?? [];
         // it. Using every member (trials, comps, free accounts) understated it.
         $payingMembers = max(1, (int) ($growth['paying_members'] ?? 0));
     ?>
-    <div style="display:flex;flex-wrap:wrap;gap:1.5rem;align-items:flex-start;">
-        <div style="flex:2 1 420px;min-width:320px;">
-            <p style="margin:.25rem 0 .5rem;"><b style="font-size:1.15rem;">$<?= number_format((float) $finance['mtd_revenue'], 2) ?></b>
+    <div class="adm-row adm-items-start">
+        <div class="adm-col-420">
+            <p class="adm-my-xs"><b class="adm-lead">$<?= number_format((float) $finance['mtd_revenue'], 2) ?></b>
                 <span class="muted">month-to-date</span> ·
                 <b>$<?= number_format((float) $finance['total_12mo'], 2) ?></b> <span class="muted">trailing 12 mo</span></p>
-            <div style="max-width:680px;">
+            <div class="adm-w-680">
                 <?= \App\Core\Charts::bars(
                     array_map(fn ($l, $i) => $l, $finance['labels'], array_keys($finance['labels'])),
                     $finance['revenue'],
                     480, 120, '#16a34a',
                     '$%s'
                 ) ?>
-                <p class="muted" style="margin:.35rem 0 0;font-size:.85rem;">Bars = collected revenue per month (hover for exact).</p>
+                <p class="muted adm-note">Bars = collected revenue per month (hover for exact).</p>
             </div>
         </div>
-        <div style="flex:1 1 200px;">
-            <table style="width:auto;">
+        <div class="adm-col-200">
+            <table class="adm-table-auto">
                 <tr><th><span class="adm-sr-only">Period</span></th><th>New paid</th><th>Churn</th></tr>
                 <?php foreach ($finance['labels'] as $i => $label): ?>
                     <tr>
                         <td><b><?= e($label) ?></b></td>
                         <td><?= number_format((int) $finance['new_paid'][$i]) ?></td>
-                        <td<?= (int) $finance['churn'][$i] > 0 ? ' style="color:var(--adm-warn);"' : '' ?>><?= number_format((int) $finance['churn'][$i]) ?></td>
+                        <td<?= (int) $finance['churn'][$i] > 0 ? ' class="is-warn"' : '' ?>><?= number_format((int) $finance['churn'][$i]) ?></td>
                     </tr>
                 <?php endforeach; ?>
                 <tr><td><b>ARPU</b></td><td colspan="2">$<?= number_format($mrrNow / $payingMembers, 2) ?>/mo</td></tr>
@@ -413,7 +409,7 @@ $attention = $attention ?? [];
 <?php // Storage growth trend (from housekeeping snapshots), selectable window. ?>
 <details class="sys-card u-mt-lg" data-collapse-key="storage" open id="storage-trend">
     <summary><h2 class="u-m0">Storage trend</h2></summary>
-    <div class="storage-periods" role="navigation" aria-label="Storage trend period" style="margin-top:var(--spacing-sm);">
+    <div class="storage-periods adm-mt-sm" role="navigation" aria-label="Storage trend period">
         <?php foreach (['day' => 'Day', 'week' => 'Week', 'month' => 'Month', 'year' => 'Year', 'all' => 'All time'] as $p => $label): ?>
             <a class="btn btn-sm<?= $storagePeriod === $p ? ' storage-period-active' : '' ?>"
                data-collapse-preserve
@@ -431,24 +427,24 @@ $attention = $attention ?? [];
             $granLabels = ['hour' => 'hourly points', 'day' => 'daily points', 'month' => 'monthly points'];
             $winLabels  = ['day' => 'last 24 hours', 'week' => 'last 7 days', 'month' => 'last 30 days', 'year' => 'last 12 months', 'all' => 'all recorded history'];
         ?>
-        <div class="stat-cards" style="margin:.75rem 0;">
+        <div class="stat-cards adm-my-md">
             <div class="stat-card">
                 <span class="muted">Current uploads storage</span>
-                <b style="font-size:1.3rem;"><?= number_format($cur, 2) ?> GB</b>
+                <b class="adm-kpi-value"><?= number_format($cur, 2) ?> GB</b>
                 <span class="muted u-fs-08"><?= number_format($photos) ?> photos · <?= number_format($videos) ?> videos tracked</span>
             </div>
             <div class="stat-card">
                 <span class="muted">Change over <?= e($winLabels[$storagePeriod] ?? $storagePeriod) ?></span>
-                <b style="font-size:1.3rem;color:<?= $delta > 0 ? 'var(--adm-ok)' : ($delta < 0 ? 'var(--adm-err)' : 'inherit') ?>;">
+                <b class="adm-kpi-value <?= $delta > 0 ? 'is-ok' : ($delta < 0 ? 'is-err' : '') ?>">
                     <?= $delta > 0 ? '+' : '' ?><?= number_format($delta, 2) ?> GB
                 </b>
                 <span class="muted u-fs-08"><?= e((string) reset($storageTrend['gb'])) ?> GB → <?= e((string) end($storageTrend['gb'])) ?> GB</span>
             </div>
         </div>
-        <div style="max-width:760px;">
+        <div class="adm-w-760">
             <?= \App\Core\Charts::sparkline($storageTrend['gb'], 720, 90, '#0ea5e9') ?>
             </div>
-        <p class="muted" style="margin:.35rem 0 0;font-size:.85rem;">
+        <p class="muted adm-note">
             <?= count($storageTrend['gb']) ?> <?= e($granLabels[$storageTrend['granularity']] ?? 'points') ?>
             · snapshots every ~15 min<?php if (!empty($storageTrend['first_snapshot'])): ?>
             · history begins <?= e(tzdate('n/j/Y', $storageTrend['first_snapshot'])) ?><?php endif; ?>
@@ -468,7 +464,7 @@ $attention = $attention ?? [];
 ?>
 <details class="sys-card u-mt-lg" data-collapse-key="views" open id="view-trends">
     <summary><h2 class="u-m0">View trends — <?= e($vtWin) ?></h2></summary>
-    <div class="storage-periods" role="navigation" aria-label="View trends period" style="margin-top:var(--spacing-sm);">
+    <div class="storage-periods adm-mt-sm" role="navigation" aria-label="View trends period">
         <?php foreach (['day' => 'Day', 'week' => 'Week', 'month' => 'Month', 'year' => 'Year', 'all' => 'All time'] as $vp => $label): ?>
             <a class="btn btn-sm<?= $viewPeriod === $vp ? ' storage-period-active' : '' ?>"
                data-collapse-preserve
@@ -478,48 +474,48 @@ $attention = $attention ?? [];
     <?php if ($viewTotals <= 0 && !$anyVisits): ?>
         <?= admin_empty('image', 'No tracked views yet', 'A logged-in visit to a gallery or photo, and a visit to the login or signup page, record a daily count from now on') ?>
     <?php else: ?>
-        <div class="stat-cards" style="margin:.75rem 0;">
-            <div class="stat-card"><span class="muted">Views (<?= e($vtSum) ?>)</span><b style="font-size:1.3rem;"><?= number_format($viewTotals) ?></b></div>
-            <div class="stat-card"><span class="muted">Unique IPs — login page</span><b style="font-size:1.3rem;"><?= number_format($pageVisits['unique_login']) ?></b></div>
-            <div class="stat-card"><span class="muted">Unique IPs — signup page</span><b style="font-size:1.3rem;"><?= number_format($pageVisits['unique_signup']) ?></b></div>
+        <div class="stat-cards adm-my-md">
+            <div class="stat-card"><span class="muted">Views (<?= e($vtSum) ?>)</span><b class="adm-kpi-value"><?= number_format($viewTotals) ?></b></div>
+            <div class="stat-card"><span class="muted">Unique IPs — login page</span><b class="adm-kpi-value"><?= number_format($pageVisits['unique_login']) ?></b></div>
+            <div class="stat-card"><span class="muted">Unique IPs — signup page</span><b class="adm-kpi-value"><?= number_format($pageVisits['unique_signup']) ?></b></div>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:1.5rem;">
-            <div style="flex:2 1 400px;min-width:300px;">
-                <div style="max-width:640px;">
+        <div class="adm-row">
+            <div class="adm-col-400">
+                <div class="adm-w-640">
                     <?= \App\Core\Charts::bars($viewTrends['labels'], $viewTrends['total'], 520, 140, '#0ea5e9', '%s') ?>
-                    <p class="muted" style="margin:.15rem 0 0;font-size:.8rem;">Gallery + photo views</p>
+                    <p class="muted adm-note-tight">Gallery + photo views</p>
                 </div>
             </div>
-            <div style="flex:1 1 180px;min-width:160px;">
-                <p class="muted" style="margin:0 0 .35rem;font-size:.85rem;">Gallery vs photo views</p>
+            <div class="adm-col-180">
+                <p class="muted adm-h-xs">Gallery vs photo views</p>
                 <?= \App\Core\Charts::sparkline($viewTrends['gallery'], 200, 44, '#0ea5e9') ?>
-                <p class="muted" style="margin:.15rem 0 .35rem;font-size:.8rem;">Galleries</p>
+                <p class="muted adm-note-tight2">Galleries</p>
                 <?= \App\Core\Charts::sparkline($viewTrends['photo'], 200, 44, '#a855f7') ?>
-                <p class="muted" style="margin:.15rem 0 0;font-size:.8rem;">Photos</p>
+                <p class="muted adm-note-tight">Photos</p>
             </div>
         </div>
 
-        <h3 style="margin:1.1rem 0 .5rem;font-size:.95rem;">Unique visitors — login &amp; signup pages</h3>
-        <div style="display:flex;flex-wrap:wrap;gap:1.5rem;">
-            <div style="flex:2 1 400px;min-width:300px;">
+        <h3 class="adm-h-sub">Unique visitors — login &amp; signup pages</h3>
+        <div class="adm-row">
+            <div class="adm-col-400">
                 <?php if (!$anyVisits): ?>
                     <?= admin_empty('trend', 'No page visits tracked yet', 'A visit to the login or signup form records a unique-IP count from now on.') ?>
                 <?php else: ?>
-                    <div style="max-width:640px;">
+                    <div class="adm-w-640">
                         <?= \App\Core\Charts::bars($pageVisits['labels'], $pageVisits['total'], 520, 140, '#2563eb', '%s') ?>
-                        <p class="muted" style="margin:.15rem 0 0;font-size:.8rem;">Unique IPs on the login + signup pages<?php if ($pageVisits['granularity'] === 'month'): ?> per month<?php endif; ?></p>
+                        <p class="muted adm-note-tight">Unique IPs on the login + signup pages<?php if ($pageVisits['granularity'] === 'month'): ?> per month<?php endif; ?></p>
                     </div>
                 <?php endif; ?>
             </div>
-            <div style="flex:1 1 180px;min-width:160px;">
-                <p class="muted" style="margin:0 0 .35rem;font-size:.85rem;">Login page uniques</p>
+            <div class="adm-col-180">
+                <p class="muted adm-h-xs">Login page uniques</p>
                 <?= \App\Core\Charts::sparkline($pageVisits['login'], 200, 44, '#2563eb') ?>
-                <p class="muted" style="margin:.15rem 0 .35rem;font-size:.8rem;">Signup page uniques</p>
+                <p class="muted adm-note-tight2">Signup page uniques</p>
                 <?= \App\Core\Charts::sparkline($pageVisits['signup'], 200, 44, '#a855f7') ?>
             </div>
         </div>
         <?php if (!empty($pageVisits['first_visit'])): ?>
-            <p class="muted" style="margin:.5rem 0 0;font-size:.8rem;">Page-visit history begins <?= e(tzdate('n/j/Y', (string) $pageVisits['first_visit'] . ' UTC')) ?></p>
+            <p class="muted adm-note-soft">Page-visit history begins <?= e(tzdate('n/j/Y', (string) $pageVisits['first_visit'] . ' UTC')) ?></p>
         <?php endif; ?>
     <?php endif; ?>
 </details>
@@ -527,19 +523,19 @@ $attention = $attention ?? [];
 <?php // Content & membership growth over the trailing months. ?>
 <details class="sys-card u-mt-lg" data-collapse-key="growth" open>
     <summary><h2>Content &amp; membership growth — last 6 months</h2></summary>
-    <div style="display:flex;flex-wrap:wrap;gap:1.5rem;">
-        <div style="flex:2 1 420px;min-width:320px;">
-            <div style="max-width:640px;">
-                <p class="muted" style="margin:0 0 .35rem;font-size:.85rem;">New galleries</p>
+    <div class="adm-row">
+        <div class="adm-col-420">
+            <div class="adm-w-640">
+                <p class="muted adm-h-xs">New galleries</p>
                 <?= \App\Core\Charts::sparkline($growthSeries['galleries'], 520, 40, '#16a34a') ?>
-                <p class="muted" style="margin:.5rem 0 .35rem;font-size:.85rem;">New photos</p>
+                <p class="muted adm-note-soft2">New photos</p>
                 <?= \App\Core\Charts::sparkline($growthSeries['photos'], 520, 40, '#0ea5e9') ?>
-                <p class="muted" style="margin:.5rem 0 .35rem;font-size:.85rem;">New signups</p>
+                <p class="muted adm-note-soft2">New signups</p>
                 <?= \App\Core\Charts::sparkline($growthSeries['users'], 520, 40, '#a855f7') ?>
-                <p class="muted" style="margin:.35rem 0 0;font-size:.8rem;">Labels across the series: <?= e(implode(' · ', $growthSeries['labels'])) ?></p>
+                <p class="muted adm-note-xs">Labels across the series: <?= e(implode(' · ', $growthSeries['labels'])) ?></p>
             </div>
         </div>
-        <div style="flex:1 1 240px;min-width:220px;">
+        <div class="adm-col-240b">
             <table>
                 <thead><tr><th>Month</th><th class="u-right">Gal.</th><th class="u-right">Photos</th><th class="u-right">Videos</th><th class="u-right">Users</th></tr></thead>
                 <tbody>
@@ -561,9 +557,9 @@ $attention = $attention ?? [];
 <?php // Top content by views. ?>
 <details class="sys-card u-mt-lg" data-collapse-key="topcontent" open>
     <summary><h2>Top content by views</h2></summary>
-    <div style="display:flex;flex-wrap:wrap;gap:1.5rem;">
-        <div style="flex:1 1 340px;min-width:280px;">
-            <h3 style="margin:0 0 .35rem;font-size:.9rem;">Galleries</h3>
+    <div class="adm-row">
+        <div class="adm-col-340">
+            <h3 class="adm-h-sm">Galleries</h3>
             <?php if (empty($topContentStats['galleries'])): ?>
                 <p class="muted">No galleries yet — <a href="<?= url('/admin/galleries/create') ?>">create one</a>.</p>
             <?php else: ?>
@@ -572,7 +568,7 @@ $attention = $attention ?? [];
                     <tbody>
                     <?php foreach ($topContentStats['galleries'] as $g): ?>
                         <tr>
-                            <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                            <td class="adm-trunc-220">
                                 <a href="<?= url('/admin/galleries/' . (int) $g['id']) ?>"><?= e((string) $g['title']) ?></a>
                                 <span class="muted u-fs-08"> · <?= number_format((int) $g['media_count']) ?> media</span>
                             </td>
@@ -584,8 +580,8 @@ $attention = $attention ?? [];
                 </table>
             <?php endif; ?>
         </div>
-        <div style="flex:1 1 340px;min-width:280px;">
-            <h3 style="margin:0 0 .35rem;font-size:.9rem;">Photos</h3>
+        <div class="adm-col-340">
+            <h3 class="adm-h-sm">Photos</h3>
             <?php if (empty($topContentStats['photos'])): ?>
                 <p class="muted">No photos yet — <a href="<?= url('/admin/galleries') ?>">upload some</a>.</p>
             <?php else: ?>
@@ -594,7 +590,7 @@ $attention = $attention ?? [];
                     <tbody>
                     <?php foreach ($topContentStats['photos'] as $p): ?>
                         <tr>
-                            <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                            <td class="adm-trunc-220">
                                 <a href="<?= url('/admin/photos/' . (int) $p['id'] . '/edit') ?>"><?= e($p['caption'] !== '' ? $p['caption'] : basename((string) $p['filename'])) ?></a>
                                 <span class="muted u-fs-08"> · <?= $p['is_video'] ? 'video' : 'image' ?></span>
                             </td>
@@ -614,11 +610,11 @@ $attention = $attention ?? [];
     <summary>
         <h2 class="u-m0">Membership by plan</h2>
     </summary>
-    <div style="display:flex;flex-wrap:wrap;gap:1.5rem;">
+    <div class="adm-row">
         <?php // Outside <summary>: a focusable control inside a summary is a
               // nested interactive element (axe nested-interactive). ?>
-        <p style="flex:1 1 100%;margin:0 0 .5rem;"><a href="<?= url('/admin/subscriptions') ?>" class="btn btn-sm">Subscriptions</a></p>
-        <div style="flex:1 1 340px;min-width:280px;">
+        <p class="adm-full"><a href="<?= url('/admin/subscriptions') ?>" class="btn btn-sm">Subscriptions</a></p>
+        <div class="adm-col-340">
             <table>
                 <thead><tr><th>Plan</th><th>Tier</th><th class="u-right">Members</th><th class="u-right">MRR</th></tr></thead>
                 <tbody>
@@ -636,9 +632,9 @@ $attention = $attention ?? [];
                 </tbody>
             </table>
         </div>
-        <div style="flex:1 1 260px;min-width:220px;">
-            <div class="stat-card" style="border-left:4px solid var(--purple-400,#a855f7);">
-                <b style="font-size:1.3rem;"><?= number_format((int) $planDistribution['total_members']) ?></b>
+        <div class="adm-col-260">
+            <div class="stat-card adm-accent-bar">
+                <b class="adm-kpi-value"><?= number_format((int) $planDistribution['total_members']) ?></b>
                 <small>Active members</small>
             </div>
             <table class="u-mt-075">
@@ -661,7 +657,7 @@ $attention = $attention ?? [];
     <div class="adm-section-head"><h2>Support &amp; activity</h2></div>
 <?php // Support ticket workload. ?>
 <div class="sys-card u-mt-lg">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">
+    <div class="adm-row-between">
         <h2 class="u-m0">Support</h2>
         <a href="<?= url('/admin/support') ?>" class="btn btn-sm">Support inbox</a>
     </div>
@@ -687,7 +683,7 @@ $attention = $attention ?? [];
                           // clock); the admin reads the rest of the site in the
                           // site timezone, so the column is converted here the
                           // same way the users list converts Created. ?>
-                    <td style="white-space:nowrap;width:9em;" class="muted"><?= e(tzdate('m-d H:i', $item['at'])) ?></td>
+                    <td class="muted adm-cell-9em"><?= e(tzdate('m-d H:i', $item['at'])) ?></td>
                     <td>
                         <?php if (!empty($item['link'])): ?>
                             <a href="<?= url((string) $item['link']) ?>"><?= e((string) $item['text']) ?></a>
