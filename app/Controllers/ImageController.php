@@ -75,7 +75,7 @@ class ImageController extends Controller
             \App\Models\FunnelEvent::record(
                 \App\Models\FunnelEvent::PAYWALL_SEEN,
                 $user !== null ? (int) $user['id'] : null,
-                \App\Models\FunnelEvent::paywallMeta($requireVideo, Photo::accessLevel($id))
+                \App\Models\FunnelEvent::paywallMeta($requireVideo ? 'video' : 'image', Photo::accessLevel($id))
             );
         } elseif ($requireVideo) {
             \App\Models\FunnelEvent::record(

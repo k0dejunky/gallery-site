@@ -738,6 +738,19 @@ class GalleryController extends Controller
             );
         }
 
+        // The funnel: a gallery-level wall is an impression too. It used to be
+        // the ONLY wall most visitors ever saw (the grid is where they land)
+        // yet it was never recorded, so the click count included every wall
+        // while the impressions only counted the image/video viewer - the
+        // conversion rate read 78% instead of the real few per cent.
+        if (!$canViewFull) {
+            \App\Models\FunnelEvent::record(
+                \App\Models\FunnelEvent::PAYWALL_SEEN,
+                $user !== null ? (int) $user['id'] : null,
+                \App\Models\FunnelEvent::paywallMeta('gallery', $minLevel)
+            );
+        }
+
         // Paginate the grid so large galleries don't ship every item's markup
         // in the initial response; the remainder loads via "Load more" AJAX.
         $pageSize = max(1, (int) config('app.gallery_page_size', 48));

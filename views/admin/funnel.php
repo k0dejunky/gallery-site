@@ -274,7 +274,7 @@ $kpis = [
             <?php else: ?>
                 <table class="funnel-list">
                     <tbody>
-                        <?php foreach (['image' => 'Images', 'video' => 'Videos'] as $mediaKey => $mediaLabel): ?>
+                        <?php foreach (['gallery' => 'Galleries', 'image' => 'Images', 'video' => 'Videos'] as $mediaKey => $mediaLabel): ?>
                             <tr>
                                 <td><?= $mediaLabel ?></td>
                                 <td class="num"><?= $fmt((int) $paywall['types'][$mediaKey]) ?></td>
@@ -395,8 +395,10 @@ $kpis = [
                 <a href="<?= e(url('/admin/traffic')) ?>">Traffic</a> before adding a category.</li>
             <li><b>Guests versus members</b> matters because a member who can already see the set never meets the
                 wall. A high guest count with a low click rate is a pricing or wording problem, not a traffic one.</li>
-            <li><b>Paywall &rarr; upgrade click</b> is the offer, not the payment. A wall that is seen a lot and
-                clicked rarely is describing the wrong thing (a tier, not a set).</li>
+            <li><b>Paywall &rarr; upgrade click</b> is the offer, not the payment. Impressions count every wall
+                &mdash; the gallery page, the image page and the video player &mdash; so the rate is per visit, not
+                per page. A wall that is seen a lot and clicked rarely is describing the wrong thing (a tier,
+                not a set).</li>
             <li><b>Walls by tier</b> shows what the offer is actually selling: a stack of Platinum walls with
                 almost no clicks says that tier is wrong for that traffic, while an even spread means the
                 content mix is the problem, not the price.</li>

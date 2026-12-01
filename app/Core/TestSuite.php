@@ -2054,8 +2054,9 @@ class TestSuite
                     $ins('search_empty', null, $token . 'miss');
                     // Two walls with the tier the current build records, and
                     // one legacy row that only carries the media type.
-                    $ins('paywall_seen', 1, \App\Models\FunnelEvent::paywallMeta(false, 2));
-                    $ins('paywall_seen', 1, \App\Models\FunnelEvent::paywallMeta(true, 3));
+                    $ins('paywall_seen', 1, \App\Models\FunnelEvent::paywallMeta('gallery', 1));
+                    $ins('paywall_seen', 1, \App\Models\FunnelEvent::paywallMeta('image', 2));
+                    $ins('paywall_seen', 1, \App\Models\FunnelEvent::paywallMeta('video', 3));
                     $ins('paywall_seen', null, 'image');
                     $ins('upgrade_click', 1, '2');
                     $ins('video_start', 1, (string) $photo);
@@ -2101,24 +2102,28 @@ class TestSuite
                     $checks = [
                         'search +2'    => ($delta['search'] ?? 0) === 2,
                         'empty +1'     => ($delta['search_empty'] ?? 0) === 1,
-                        'paywall +3'   => ($delta['paywall_seen'] ?? 0) === 3,
-                        'wall types'   => ($pbAfter['types']['image'] - $pbBefore['types']['image']) === 2
+                        'paywall +4'   => ($delta['paywall_seen'] ?? 0) === 4,
+                        'wall types'   => ($pbAfter['types']['gallery'] - $pbBefore['types']['gallery']) === 1
+                                       && ($pbAfter['types']['image'] - $pbBefore['types']['image']) === 2
                                        && ($pbAfter['types']['video'] - $pbBefore['types']['video']) === 1,
-                        'wall tiers'   => (($pbAfter['tiers'][2] ?? 0) - ($pbBefore['tiers'][2] ?? 0)) === 1
+                        'wall tiers'   => (($pbAfter['tiers'][1] ?? 0) - ($pbBefore['tiers'][1] ?? 0)) === 1
+                                       && (($pbAfter['tiers'][2] ?? 0) - ($pbBefore['tiers'][2] ?? 0)) === 1
                                        && (($pbAfter['tiers'][3] ?? 0) - ($pbBefore['tiers'][3] ?? 0)) === 1,
                         'wall legacy'  => ($pbAfter['untiered'] - $pbBefore['untiered']) === 1,
-                        'meta format'  => \App\Models\FunnelEvent::paywallMeta(false, 2) === 'image:2'
-                                       && \App\Models\FunnelEvent::paywallMeta(true, 0) === 'video:0',
+                        'meta format'  => \App\Models\FunnelEvent::paywallMeta('image', 2) === 'image:2'
+                                       && \App\Models\FunnelEvent::paywallMeta('gallery', 1) === 'gallery:1'
+                                       && \App\Models\FunnelEvent::paywallMeta('video', 0) === 'video:0',
                         'meta parse'   => \App\Models\FunnelEvent::paywallType('image') === 'image'
                                        && \App\Models\FunnelEvent::paywallTier('image') === null
                                        && \App\Models\FunnelEvent::paywallType('video:3') === 'video'
-                                       && \App\Models\FunnelEvent::paywallTier('video:3') === 3,
+                                       && \App\Models\FunnelEvent::paywallTier('video:3') === 3
+                                       && \App\Models\FunnelEvent::paywallType('gallery:1') === 'gallery',
                         'upgrade +1'   => ($delta['upgrade_click'] ?? 0) === 1,
                         'video +1/+1'  => ($delta['video_start'] ?? 0) === 1 && ($delta['video_finish'] ?? 0) === 1,
                         'chat +1/+1'   => ($delta['chat_send'] ?? 0) === 1 && ($delta['chat_reply'] ?? 0) === 1,
                         'guest split'  => ($audAfter['search']['guests'] - $audBefore['search']['guests']) === 1
                                        && ($audAfter['search']['members'] - $audBefore['search']['members']) === 1,
-                        'day total +11' => ($dayAfterTotal - $dayBeforeTotal) === 11,
+                        'day total +12' => ($dayAfterTotal - $dayBeforeTotal) === 12,
                         'search meta'  => $term === 2,
                         'tier meta'    => $tier >= 1,
                         'top video'    => $video !== null && $video['started'] >= 1 && $video['finished'] >= 1,
@@ -2130,7 +2135,7 @@ class TestSuite
                     return [
                         'pass'   => $failed === [],
                         'detail' => $failed === []
-                            ? 'counts, audience, daily, byMeta, topVideos and freshness all moved'
+                            ? 'counts, audience, daily, byMeta, topVideos, freshness and the wall breakdown all moved'
                             : 'failed: ' . implode(', ', $failed),
                     ];
                 } finally {

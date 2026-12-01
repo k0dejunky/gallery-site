@@ -348,14 +348,27 @@ final class FunnelEvent
     }
 
     /**
-     * The `meta` value a paywall_seen row carries: the media type plus the
-     * tier the wall asks for ("image:2"). Older rows are a bare "image" or
-     * "video" - they are still readable, just without a tier.
+     * The `meta` value a paywall_seen row carries: what was walled (a gallery,
+     * an image or a video) plus the tier the wall asks for ("image:2").
+     *
+     * Every wall the site renders goes through this one helper: the gallery
+     * page and the media viewer both. Older rows are a bare "image"/"video" -
+     * they stay readable, just without a tier.
      */
-    public static function paywallMeta(bool $video, int $tier): string
+    public static function paywallMeta(string $media, int $tier): string
     {
-        return ($video ? 'video' : 'image') . ':' . max(0, $tier);
+        $media = in_array($media, self::PAYWALL_MEDIA, true) ? $media : 'image';
+
+        return $media . ':' . max(0, $tier);
     }
+
+    /**
+     * The three places the paywall is rendered. The gallery page matters as
+     * much as the viewer: it was missing from the impressions for months, so
+     * the click-through counted every wall while the denominator only counted
+     * the viewer's, and the rate read far too high.
+     */
+    public const PAYWALL_MEDIA = ['gallery', 'image', 'video'];
 
     /** The media type inside a paywall_seen meta value, '' when unrecognised. */
     public static function paywallType(string $meta): string
@@ -363,7 +376,7 @@ final class FunnelEvent
         $parts = explode(':', $meta, 2);
         $type  = strtolower(trim($parts[0]));
 
-        return in_array($type, ['image', 'video'], true) ? $type : '';
+        return in_array($type, self::PAYWALL_MEDIA, true) ? $type : '';
     }
 
     /** The tier a wall asked for, or null when the row predates the tier. */
@@ -384,7 +397,7 @@ final class FunnelEvent
      */
     public static function paywallBreakdown(int $days = 7): array
     {
-        $types    = ['image' => 0, 'video' => 0];
+        $types    = ['gallery' => 0, 'image' => 0, 'video' => 0];
         $tiers    = [];
         $untiered = 0;
         $total    = 0;

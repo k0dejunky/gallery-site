@@ -11880,6 +11880,7 @@ $add('smoke.ap.wall_promotion', 'Smoke · Auto Poster', 'Successful recommendati
             $ctrl  = (string) $read($root . '/app/Controllers/AdminController.php');
             $view  = (string) $read($root . '/views/admin/funnel.php');
             $image = (string) $read($root . '/app/Controllers/ImageController.php');
+            $galleryCtrl = (string) $read($root . '/app/Controllers/GalleryController.php');
             $problems = [];
 
             // The new model surface. counts() gained the offset that makes a
@@ -11905,8 +11906,17 @@ $add('smoke.ap.wall_promotion', 'Smoke · Auto Poster', 'Successful recommendati
             if (strpos($image, 'FunnelEvent::paywallMeta(') === false || strpos($image, 'Photo::accessLevel($id)') === false) {
                 $problems[] = 'ImageController must record the wall tier with paywallMeta(..., Photo::accessLevel($id))';
             }
+            // And the GALLERY page is a wall too. It was the only wall most
+            // visitors ever saw and it was not recorded, which made the
+            // click-through look 20x better than it is.
+            if (strpos($galleryCtrl, "FunnelEvent::paywallMeta('gallery'") === false) {
+                $problems[] = "GalleryController::show must record a gallery wall with paywallMeta('gallery', \$minLevel)";
+            }
 
             // And the view must actually render them.
+            if (strpos($view, "'gallery' => 'Galleries'") === false) {
+                $problems[] = 'the media split must list the gallery wall next to images and videos';
+            }
             foreach (['Daily activity', 'Most searched', 'Found nothing', 'Where the wall is seen', 'Walls by tier', 'Upgrade clicks by tier', 'Video engagement', 'funnel-progress', 'funnel-delta'] as $needle) {
                 if (strpos($view, $needle) === false) {
                     $problems[] = 'the funnel view is missing ' . $needle;
