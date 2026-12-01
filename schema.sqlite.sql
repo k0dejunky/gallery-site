@@ -44,7 +44,8 @@ CREATE TABLE IF NOT EXISTS users (
     theme_preset   VARCHAR(120),
     totp_secret    CHAR(64),
     totp_enabled   INTEGER NOT NULL DEFAULT 0,
-    totp_verified_at DATETIME
+    totp_verified_at DATETIME,
+    totp_last_step BIGINT
 );
 
 CREATE INDEX IF NOT EXISTS idx_users_email_verification_token ON users (email_verification_token);

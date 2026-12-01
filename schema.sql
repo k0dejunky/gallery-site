@@ -70,6 +70,7 @@ CREATE TABLE IF NOT EXISTS users (
     totp_secret   CHAR(64) NULL DEFAULT NULL,
     totp_enabled  TINYINT(1) NOT NULL DEFAULT 0,
     totp_verified_at DATETIME NULL DEFAULT NULL,
+    totp_last_step BIGINT UNSIGNED NULL DEFAULT NULL,
     recovery_email_sent_at DATETIME NULL,
     INDEX idx_users_email_verification_token (email_verification_token),
     INDEX idx_users_role_status (role, status),

@@ -47,6 +47,24 @@ class StorageController extends Controller
         $userId    = $user === null ? 0 : (int) $user['id'];
         $access    = Photo::accessInfo($name, $userId);
 
+        // A thumbnail is a teaser, not a loophole. The sharp 400px copy of a
+        // photo the viewer may not open is exactly the content the grid blurs,
+        // and the filename is already public (the grid hands it out), so the
+        // size parameter used to be the only thing between a guest and a sharp
+        // frame of paid content. Anyone not entitled gets the BLURRED rendition
+        // under the same URL: no page shows a broken tile, and the bytes are
+        // the ones the paywall meant to show. The entitlement is the same one
+        // the non-thumb sizes enforce below (level, PPV unlock, allow-list).
+        if ($size === 'thumb' && $access !== null) {
+            $entitled = $user === null
+                ? !empty($access['guest_view'])
+                : (!empty($access['can_view'])
+                    && (!empty($access['unlocked']) || Auth::effectiveLevel() >= (int) $access['access_level']));
+            if (!$entitled) {
+                $size = 'blur';
+            }
+        }
+
         if ($size !== 'thumb' && $size !== 'blur') {
             if ($user === null) {
                 // A logged-out visitor may stream the WEB variants of a

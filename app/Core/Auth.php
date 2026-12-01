@@ -226,9 +226,15 @@ class Auth
             return false;
         }
 
-        if (!\App\Core\Totp::verify((string) $user['totp_secret'], $code)) {
+        $step = \App\Core\Totp::verifyStep((string) $user['totp_secret'], $code);
+
+        if ($step === null || !self::totpStepAccepted($user['totp_last_step'] ?? null, $step)) {
             return false;
         }
+
+        // Spend the step: the same code (or an earlier one, still inside its
+        // 90s window) must never log in twice.
+        \App\Core\Database::run('UPDATE users SET totp_last_step = ? WHERE id = ?', [$step, $userId]);
 
         unset($_SESSION['2fa_pending_user_id']);
         $remember = $remember || !empty($_SESSION['2fa_remember']);
@@ -236,6 +242,19 @@ class Auth
         self::loginUser($userId, $remember);
 
         return true;
+    }
+
+    /**
+     * A TOTP time-step may be spent once. The code is valid for one step
+     * either side of now, so without this a code observed once - shoulder-
+     * surfed, phished, or read out of a log - could log in again for up to
+     * 90 seconds. A missing/zero last step means "never used".
+     */
+    public static function totpStepAccepted(?string $lastStep, int $step): bool
+    {
+        $last = $lastStep === null ? null : (int) $lastStep;
+
+        return $last === null || $last <= 0 || $step > $last;
     }
 
     /**

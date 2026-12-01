@@ -2015,6 +2015,36 @@ class TestSuite
             }
         });
 
+        $add('db.totp_step_once', 'Security', 'a TOTP code is valid once, not for the whole 90 second window', function () {
+            try {
+                $secret = 'JBSWY3DPEHPK3PXP';
+                $step   = intdiv(time(), 30);
+                $code   = \App\Core\Totp::code($secret, $step);
+
+                $matched = \App\Core\Totp::verifyStep($secret, $code);
+                $checks = [
+                    'code matches its step'   => $matched === $step,
+                    'verify() still works'    => \App\Core\Totp::verify($secret, $code),
+                    'never used is accepted'  => \App\Core\Auth::totpStepAccepted(null, $step),
+                    'zero means never used'   => \App\Core\Auth::totpStepAccepted('0', $step),
+                    'the same step is spent'  => !\App\Core\Auth::totpStepAccepted((string) $step, $step),
+                    'an earlier step is spent' => !\App\Core\Auth::totpStepAccepted((string) ($step + 1), $step),
+                    'the next step is fresh'  => \App\Core\Auth::totpStepAccepted((string) $step, $step + 1),
+                    'a wrong code matches nothing' => \App\Core\Totp::verifyStep($secret, '000000') === null || $code === '000000',
+                ];
+                $failed = array_keys(array_filter($checks, static fn (bool $v): bool => !$v));
+
+                return [
+                    'pass'   => $failed === [],
+                    'detail' => $failed === []
+                        ? 'a spent step is refused, the next step is accepted'
+                        : 'failed: ' . implode(', ', $failed),
+                ];
+            } catch (\Throwable $ex) {
+                return ['pass' => false, 'detail' => $ex->getMessage()];
+            }
+        });
+
         $add('db.funnel_stats', 'Database', 'the funnel reports per-day activity, guests vs members, search terms, tiers and the top videos', function () {
             try {
                 if (Database::connection()->getAttribute(\PDO::ATTR_DRIVER_NAME) !== 'mysql') {

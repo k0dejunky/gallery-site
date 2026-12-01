@@ -120,6 +120,22 @@ function asset_url(string $path): string
 }
 
 /**
+ * json_encode for data embedded in a <script> element (JSON-LD).
+ *
+ * JSON_UNESCAPED_SLASHES alone leaves "</script>" literal, so a gallery title
+ * containing it closed the element early and injected markup - a stored-XSS
+ * path. The HEX_TAG flag turns < and > into \u003C/\u003E (still valid JSON,
+ * still the same string to a parser), and HEX_AMP does the same for &.
+ */
+function json_ld_encode(mixed $data): string
+{
+    return (string) json_encode(
+        $data,
+        JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP
+    );
+}
+
+/**
  * Render an email template from views/emails/ into a string buffer.
  *
  * Templates are plain PHP fragments with no chrome of their own: they emit only

@@ -62,16 +62,28 @@ class Totp
      */
     public static function verify(string $secret, string $code): bool
     {
+        return self::verifyStep($secret, $code) !== null;
+    }
+
+    /**
+     * The time-step a code matched, or null.
+     *
+     * The STEP is what replay protection needs: a code is valid for one step
+     * either side (90 seconds), so the same six digits can be replayed inside
+     * that window unless the caller remembers which step it already spent.
+     */
+    public static function verifyStep(string $secret, string $code): ?int
+    {
         $secret = strtoupper(preg_replace('/[^A-Za-z2-7]/', '', (string) $secret));
 
         if ($secret === '' || !preg_match('/^\d{6}$/', $code)) {
-            return false;
+            return null;
         }
 
         $decoded = self::base32Decode($secret);
 
         if ($decoded === '') {
-            return false;
+            return null;
         }
 
         $counter = intdiv(time(), self::PERIOD);
@@ -79,11 +91,29 @@ class Totp
 
         for ($offset = -1; $offset <= 1; $offset++) {
             if (self::hotp($decoded, $counter + $offset) === $expected) {
-                return true;
+                return $counter + $offset;
             }
         }
 
-        return false;
+        return null;
+    }
+
+    /**
+     * The code for a step (default: now). Used by tests and by the
+     * one-off enrolment tooling; never by a request handler.
+     */
+    public static function code(string $secret, ?int $step = null): string
+    {
+        $secret = strtoupper(preg_replace('/[^A-Za-z2-7]/', '', (string) $secret));
+        $decoded = $secret === '' ? '' : self::base32Decode($secret);
+
+        if ($decoded === '') {
+            return '';
+        }
+
+        $counter = $step ?? intdiv(time(), self::PERIOD);
+
+        return str_pad((string) self::hotp($decoded, $counter), 6, '0', STR_PAD_LEFT);
     }
 
     /**

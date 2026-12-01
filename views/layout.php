@@ -137,13 +137,13 @@ $gaShowBanner = $gaId !== '' && !$gaConsent && $gaPageOk;
     {
         "@context": "https://schema.org",
         "@type": "WebSite",
-        "name": <?= json_encode($siteName, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>,
-        "url": <?= json_encode(absolute_url(''), JSON_UNESCAPED_SLASHES) ?>,
+        "name": <?= json_ld_encode($siteName) ?>,
+        "url": <?= json_ld_encode(absolute_url('')) ?>,
         "potentialAction": {
             "@type": "SearchAction",
             "target": {
                 "@type": "EntryPoint",
-                "urlTemplate": <?= json_encode(absolute_url('/galleries') . '?q={search_term_string}', JSON_UNESCAPED_SLASHES) ?>
+                "urlTemplate": <?= json_ld_encode(absolute_url('/galleries') . '?q={search_term_string}') ?>
             },
             "query-input": "required name=search_term_string"
         }
@@ -153,11 +153,11 @@ $gaShowBanner = $gaId !== '' && !$gaConsent && $gaPageOk;
           // no data of its own (a gated media viewer) stays quiet rather
           // than sending an empty object. ?>
     <?php if (!empty($ldJson) && is_array($ldJson)): ?>
-    <script nonce="<?= csp_nonce() ?>" type="application/ld+json"><?= json_encode($ldJson, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?></script>
+    <script nonce="<?= csp_nonce() ?>" type="application/ld+json"><?= json_ld_encode($ldJson) ?></script>
     <?php endif; ?>
     <?php if (!empty($breadcrumbItems)): ?>
     <script nonce="<?= csp_nonce() ?>" type="application/ld+json">
-    <?= json_encode([
+    <?= json_ld_encode([
         '@context' => 'https://schema.org',
         '@type'    => 'BreadcrumbList',
         'itemListElement' => array_values(array_map(static function (array $item, int $i): array {
@@ -175,7 +175,7 @@ $gaShowBanner = $gaId !== '' && !$gaConsent && $gaPageOk;
             }
             return $entry;
         }, $breadcrumbItems, array_keys($breadcrumbItems))),
-    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>
+    ]) ?>
     </script>
     <?php endif; ?>
     <?php if (!empty($lcpPreload)): ?>

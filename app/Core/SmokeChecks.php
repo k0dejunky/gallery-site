@@ -7163,6 +7163,100 @@ class SmokeChecks
         foreach ((array) glob("$root/app/**/*.php") as $p) {
             if (is_file($p)) $secAppPhp .= "\n" . (string) file_get_contents($p);
         }
+        $add('smoke.sec.json_ld_escapes_tags', 'Smoke · Security', 'JSON-LD cannot be closed early by a gallery title', static function () use ($root, $read, $ok, $bad): array {
+            // json_encode + JSON_UNESCAPED_SLASHES leaves "</script>" literal,
+            // so a title containing it closed the JSON-LD element and injected
+            // markup - confirmed as stored XSS against production.
+            $helpers = (string) $read($root . '/app/Core/helpers.php');
+            $layout  = (string) $read($root . '/views/layout.php');
+            $problems = [];
+
+            if (strpos($helpers, 'function json_ld_encode(') === false) {
+                $problems[] = 'helpers.php must define json_ld_encode()';
+            }
+            if (strpos($helpers, 'JSON_HEX_TAG') === false || strpos($helpers, 'JSON_HEX_AMP') === false) {
+                $problems[] = 'json_ld_encode() must set JSON_HEX_TAG (and HEX_AMP)';
+            }
+            foreach (['json_ld_encode($ldJson)', 'json_ld_encode($siteName)', 'json_ld_encode([', 'json_ld_encode(absolute_url('] as $needle) {
+                if (strpos($layout, $needle) === false) {
+                    $problems[] = 'layout.php must build its JSON-LD with ' . $needle;
+                }
+            }
+            // The old, unsafe form must be gone from every JSON-LD block.
+            if (strpos($layout, 'json_encode($ldJson, JSON_UNESCAPED_SLASHES') !== false) {
+                $problems[] = 'layout.php still encodes $ldJson without JSON_HEX_TAG';
+            }
+
+            return $problems === []
+                ? $ok('every JSON-LD block escapes < and &')
+                : $bad(implode('; ', $problems));
+        });
+
+        $add('smoke.sec.thumbnails_not_leaked', 'Smoke · Security', 'A gated photo serves a blurred thumbnail, not the sharp one', static function () use ($root, $read, $ok, $bad): array {
+            // The grid blurs paid covers, but ?size=thumb served the SHARP
+            // 400px copy to anyone, and the grid prints the filename. The size
+            // parameter was the whole paywall.
+            $ctrl = (string) $read($root . '/app/Controllers/StorageController.php');
+            $problems = [];
+
+            if (strpos($ctrl, "if (\$size === 'thumb' && \$access !== null)") === false) {
+                $problems[] = 'StorageController must check entitlement for size=thumb';
+            }
+            if (strpos($ctrl, "\$size = 'blur';") === false) {
+                $problems[] = 'a non-entitled thumbnail request must downgrade to blur';
+            }
+            foreach (["guest_view", "Auth::effectiveLevel()", "['access_level']"] as $needle) {
+                if (strpos($ctrl, $needle) === false) {
+                    $problems[] = 'the thumbnail entitlement must use ' . $needle;
+                }
+            }
+
+            return $problems === []
+                ? $ok('sharp thumbnails are entitlement-gated; everyone else gets the blur')
+                : $bad(implode('; ', $problems));
+        });
+
+        $add('smoke.sec.totp_replay_guard', 'Smoke · Security', 'A TOTP code can be spent only once', static function () use ($root, $read, $ok, $bad): array {
+            // The code is valid for +-1 time-step (90s), so without a spent
+            // marker the same six digits logged in twice - confirmed live.
+            $totp = (string) $read($root . '/app/Core/Totp.php');
+            $auth = (string) $read($root . '/app/Core/Auth.php');
+            $mig  = (string) @file_get_contents($root . '/database/migrations/106_totp_last_step.sql');
+            $schema = (string) $read($root . '/schema.sql');
+            $problems = [];
+
+            if (strpos($totp, 'function verifyStep(') === false || strpos($totp, 'return $counter + $offset;') === false) {
+                $problems[] = 'Totp::verifyStep() must return the matched step';
+            }
+            if (strpos($auth, 'function totpStepAccepted(') === false) {
+                $problems[] = 'Auth must expose the step guard';
+            }
+            if (strpos($auth, 'Totp::verifyStep(') === false || strpos($auth, 'totpStepAccepted(') === false) {
+                $problems[] = 'completeTwoFactor() must verify the STEP and refuse a replay';
+            }
+            if (strpos($auth, 'UPDATE users SET totp_last_step = ?') === false) {
+                $problems[] = 'completeTwoFactor() must spend the step';
+            }
+            if ($mig === '' || strpos($mig, 'totp_last_step') === false) {
+                $problems[] = 'migration 106 (totp_last_step) is missing';
+            }
+            if (strpos($schema, 'totp_last_step') === false) {
+                $problems[] = 'schema.sql must carry users.totp_last_step';
+            }
+
+            return $problems === []
+                ? $ok('the step is recorded and a replay is refused')
+                : $bad(implode('; ', $problems));
+        });
+
+        $add('smoke.sec.admin_form_hidden_from_members', 'Smoke · Security', 'A signed-in member is not shown the admin login form', static function () use ($root, $read, $ok, $bad): array {
+            $ctrl = (string) $read($root . '/app/Controllers/AdminController.php');
+
+            return strpos($ctrl, "if (Auth::check() && empty(\$_SESSION['impersonator_id'])) {\n                \$this->redirect('/wall');") !== false
+                ? $ok('members are sent back to the wall; guests still get the form')
+                : $bad('AdminController::dashboard() must redirect a signed-in member to /wall');
+        });
+
         $add('smoke.sec.headers_framing', 'Smoke · Security', 'COOP + CORP headers configured', static function () use ($secHeadersP, $ok, $bad): array {
             return stripos($secHeadersP, 'Cross-Origin-Opener-Policy') !== false && stripos($secHeadersP, 'Cross-Origin-Resource-Policy') !== false
                 ? $ok('COOP/CORP present')

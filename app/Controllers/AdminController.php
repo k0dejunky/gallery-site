@@ -20,6 +20,15 @@ class AdminController extends Controller
     public function dashboard(): void
     {
         if (!Auth::isAdmin()) {
+            // A signed-in member has no business on the admin login form: it
+            // is a second login surface they can never use, and it used to be
+            // shown to anyone with an account. Impersonation is the exception
+            // - the operator needs a way back to the console.
+            if (Auth::check() && empty($_SESSION['impersonator_id'])) {
+                $this->redirect('/wall');
+                return;
+            }
+
             $this->viewStandalone('admin/login');
             return;
         }
