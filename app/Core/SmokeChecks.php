@@ -1495,6 +1495,70 @@ class SmokeChecks
                 : $bad('the views carry ' . $count . ' inline style attributes, over the limit of ' . $limit . ' - move them into public/assets/css');
         });
 
+        $add('smoke.ui.css_bundle', 'Smoke · UI', 'The member stylesheets are served as one immutable document, in cascade order', static function () use ($root, $read, $ok, $bad): array {
+            // Six stylesheets were six render-blocking round trips, and 25 KB
+            // of their 152 KB was commentary. They are concatenated in the
+            // SAME order (the order is the cascade) with the comments dropped,
+            // and served immutable under a version that moves with any source.
+            $ctrl   = (string) $read($root . '/app/Controllers/AssetController.php');
+            $routes = (string) $read($root . '/config/routes.php');
+            $layout = (string) $read($root . '/views/layout.php');
+            $problems = [];
+
+            foreach (['function bundleCss(', 'function bundleVersion(', 'private const BUNDLE'] as $needle) {
+                if (strpos($ctrl, $needle) === false) {
+                    $problems[] = 'AssetController is missing ' . $needle;
+                }
+            }
+            if (strpos($ctrl, 'preg_replace(\'~/\*.*?\*/~s\'') === false) {
+                $problems[] = 'the bundle must strip the source comments';
+            }
+
+            // The cascade order is not incidental; assert it literally.
+            $order = [
+                'assets/css/utilities.css',
+                'assets/css/support.css',
+                'assets/css/user.css',
+                'assets/css/public.css',
+                'assets/css/wall.css',
+                'assets/css/chat.css',
+            ];
+            $last = -1;
+            foreach ($order as $file) {
+                $at = strpos($ctrl, "'" . $file . "'");
+                if ($at === false) {
+                    $problems[] = 'the bundle must include ' . $file;
+                    continue;
+                }
+                if ($at < $last) {
+                    $problems[] = 'the bundle order changed at ' . $file . ' (the order IS the cascade)';
+                }
+                $last = $at;
+            }
+
+            if (strpos($routes, "'/app.css'") === false) {
+                $problems[] = 'the bundle has no route';
+            }
+            if (strpos($layout, "url('/app.css')") === false) {
+                $problems[] = 'layout.php must load the bundle';
+            }
+            foreach ($order as $file) {
+                if (strpos($layout, $file) !== false) {
+                    $problems[] = 'layout.php still links ' . $file . ' separately';
+                }
+            }
+            // theme.css must stay FIRST: it defines the variables every rule below uses.
+            $themeAt  = strpos($layout, "url('/theme.css')");
+            $bundleAt = strpos($layout, "url('/app.css')");
+            if ($themeAt === false || $bundleAt === false || $themeAt > $bundleAt) {
+                $problems[] = 'theme.css must load before the bundle (it defines the tokens)';
+            }
+
+            return $problems === []
+                ? $ok('one immutable stylesheet, cascade order preserved, comments stripped')
+                : $bad(implode('; ', $problems));
+        });
+
         $add('smoke.ui.fonts_preloaded', 'Smoke · UI', 'The two brand fonts are preloaded with the exact url the CSS asks for', static function () use ($root, $ok, $bad): array {
             // Both faces paint above the fold (Playfair in the hero title,
             // Inter in its buttons). Without a preload the browser discovers
@@ -1601,8 +1665,12 @@ class SmokeChecks
             if (preg_match('/\.(u-[a-z0-9-]+)\s*\{/', $user) === 1) {
                 $problems[] = 'the utility classes are still in user.css as well as utilities.css';
             }
-            if (strpos($memberLayout, '/assets/css/utilities.css') === false) {
-                $problems[] = 'the member shell must load utilities.css';
+            // The member shell now loads ONE bundle; utilities.css must be
+            // in it (the admin shell still links the file directly).
+            $bundleCtrl = (string) @file_get_contents($root . '/app/Controllers/AssetController.php');
+            if (strpos($memberLayout, '/app.css') === false
+                || strpos($bundleCtrl, "'assets/css/utilities.css'") === false) {
+                $problems[] = 'the member shell must load the CSS bundle, and the bundle must include utilities.css';
             }
             if (strpos($adminLayout, '/assets/css/utilities.css') === false) {
                 $problems[] = 'the admin shell must load utilities.css';
@@ -11262,9 +11330,16 @@ $add('smoke.ap.wall_promotion', 'Smoke · Auto Poster', 'Successful recommendati
 
             $memberLayout = (string) $read($root . '/views/layout.php');
             $adminLayout  = (string) $read($root . '/views/admin/layout.php');
+            $bundleCtrl   = (string) $read($root . '/app/Controllers/AssetController.php');
             foreach (['chat.css', 'chat.js'] as $asset) {
-                if (strpos($memberLayout, $asset) === false) {
-                    $problems[] = 'the member layout does not load ' . $asset;
+                // chat.css rides inside the member CSS bundle now; assert it is
+                // in there rather than a second link in the layout.
+                $onMember = strpos($memberLayout, $asset) !== false
+                    || ($asset === 'chat.css'
+                        && strpos($memberLayout, '/app.css') !== false
+                        && strpos($bundleCtrl, "'assets/css/chat.css'") !== false);
+                if (!$onMember) {
+                    $problems[] = 'the member layout does not load ' . $asset . ' (directly or via the bundle)';
                 }
                 if (strpos($adminLayout, $asset) === false) {
                     $problems[] = 'the admin layout does not load ' . $asset;

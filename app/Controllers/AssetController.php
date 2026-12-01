@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Core\Cache;
 use App\Core\Controller;
 use App\Models\Theme;
 
@@ -32,6 +33,91 @@ class AssetController extends Controller
         if (is_file($base)) {
             echo (string) file_get_contents($base);
         }
+    }
+
+    /**
+     * The member stylesheets, in cascade order. The order IS the stylesheet:
+     * the files were loaded one after another before, so concatenating them in
+     * this exact sequence cannot change which rule wins.
+     */
+    private const BUNDLE = [
+        'assets/css/utilities.css',
+        'assets/css/support.css',
+        'assets/css/user.css',
+        'assets/css/public.css',
+        'assets/css/wall.css',
+        'assets/css/chat.css',
+    ];
+
+    /**
+     * A version that changes whenever any source file does. The layout puts it
+     * in the URL, so the immutable cache below is always the right bytes.
+     */
+    public static function bundleVersion(): string
+    {
+        $root  = dirname(__DIR__, 2) . '/public/';
+        $parts = [];
+
+        foreach (self::BUNDLE as $rel) {
+            $file    = $root . $rel;
+            $parts[] = $rel . ':' . (is_file($file) ? filemtime($file) . ':' . filesize($file) : '0');
+        }
+
+        return substr(sha1(implode('|', $parts)), 0, 12);
+    }
+
+    /**
+     * One request instead of six, with the comments stripped.
+     *
+     * The six member stylesheets are 152 KB of source and 25 KB of it is
+     * commentary written for whoever maintains them - useful in the repo,
+     * useless on the wire. They also cost six round trips per visitor before
+     * the browser can paint. This serves the same rules, in the same order,
+     * as one immutable document.
+     *
+     * The sources stay the single source of truth (the smoke suite and every
+     * guard read THEM, not this response), and nothing is generated on disk:
+     * the bytes are cached in Redis under the version, so a deploy that
+     * touches any file simply mints a new one.
+     */
+    public function bundleCss(): void
+    {
+        $version = self::bundleVersion();
+
+        header('Content-Type: text/css; charset=UTF-8');
+        header('Cache-Control: public, max-age=31536000, immutable');
+        header('Vary: Accept-Encoding');
+        header('ETag: "' . $version . '"');
+
+        $key = 'css.bundle.' . $version;
+        $css = Cache::get($key);
+        if ($css === null) {
+            $css = self::buildBundle();
+            Cache::set($key, $css, 604800);
+        }
+
+        echo $css;
+    }
+
+    /** Concatenate the six files with their comments removed. */
+    private static function buildBundle(): string
+    {
+        $root = dirname(__DIR__, 2) . '/public/';
+        $out  = [];
+
+        foreach (self::BUNDLE as $rel) {
+            $file = $root . $rel;
+            if (!is_file($file)) {
+                continue;
+            }
+            $css  = (string) file_get_contents($file);
+            // No style rule in these files carries a comment marker inside a
+            // string, so a plain strip cannot eat a declaration.
+            $css  = (string) preg_replace('~/\*.*?\*/~s', '', $css);
+            $out[] = '/* ' . basename($rel) . ' */' . "\n" . trim($css);
+        }
+
+        return implode("\n", $out) . "\n";
     }
 
     /**

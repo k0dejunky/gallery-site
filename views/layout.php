@@ -191,16 +191,13 @@ $gaShowBanner = $gaId !== '' && !$gaConsent && $gaPageOk;
           // same-origin. ?>
     <link rel="preload" as="font" type="font/woff2" href="<?= e(url('/assets/fonts/inter-latin-var.woff2')) ?>" crossorigin>
     <link rel="preload" as="font" type="font/woff2" href="<?= e(url('/assets/fonts/playfair-latin-var.woff2')) ?>" crossorigin>
-    <link rel="preload" as="style" href="<?= e(url('/theme.css') . '?v=' . \App\Models\Theme::themeCssVersion($userThemePreset)) ?>">
-    <link rel="preload" as="style" href="<?= e(asset_url('/assets/css/utilities.css')) ?>">
-    <link rel="preload" as="style" href="<?= e(asset_url('/assets/css/user.css')) ?>">
+    <?php // theme.css is generated (palette + base rules) and versioned by the
+          // theme model; the six member stylesheets are one immutable document
+          // built by AssetController. Both are in the head, so a <link> starts
+          // the fetch immediately - the preload tags that duplicated them were
+          // pure noise. ?>
     <link rel="stylesheet" href="<?= e(url('/theme.css') . '?v=' . \App\Models\Theme::themeCssVersion($userThemePreset)) ?>">
-    <link rel="stylesheet" href="<?= e(asset_url('/assets/css/utilities.css')) ?>">
-    <link rel="stylesheet" href="<?= e(asset_url('/assets/css/support.css')) ?>">
-    <link rel="stylesheet" href="<?= e(asset_url('/assets/css/user.css')) ?>">
-    <link rel="stylesheet" href="<?= e(asset_url('/assets/css/public.css')) ?>">
-    <link rel="stylesheet" href="<?= e(asset_url('/assets/css/wall.css')) ?>">
-    <link rel="stylesheet" href="<?= e(asset_url('/assets/css/chat.css')) ?>">
+    <link rel="stylesheet" href="<?= e(url('/app.css') . '?v=' . \App\Controllers\AssetController::bundleVersion()) ?>">
 </head>
 <?php
 // The body carries the compact scale and, while an admin is impersonating a
