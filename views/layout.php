@@ -181,6 +181,16 @@ $gaShowBanner = $gaId !== '' && !$gaConsent && $gaPageOk;
     <?php if (!empty($lcpPreload)): ?>
     <link rel="preload" as="image" href="<?= e($lcpPreload) ?>" fetchpriority="high">
     <?php endif; ?>
+    <?php // Both faces paint above the fold (Playfair in the hero title, Inter in
+          // its buttons). Left to the stylesheet they are discovered only after it
+          // parses and the first frame is already on screen, so the swap re-widths
+          // the hero buttons and the page scores a 0.28 CLS. A preload starts the
+          // fetch with the HTML. The href MUST be the exact url the @font-face
+          // asks for (no ?v=): a mismatched query would download the font twice
+          // and keep the shift. `crossorigin` is required for fonts even
+          // same-origin. ?>
+    <link rel="preload" as="font" type="font/woff2" href="<?= e(url('/assets/fonts/inter-latin-var.woff2')) ?>" crossorigin>
+    <link rel="preload" as="font" type="font/woff2" href="<?= e(url('/assets/fonts/playfair-latin-var.woff2')) ?>" crossorigin>
     <link rel="preload" as="style" href="<?= e(url('/theme.css') . '?v=' . \App\Models\Theme::themeCssVersion($userThemePreset)) ?>">
     <link rel="preload" as="style" href="<?= e(asset_url('/assets/css/utilities.css')) ?>">
     <link rel="preload" as="style" href="<?= e(asset_url('/assets/css/user.css')) ?>">

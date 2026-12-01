@@ -1495,6 +1495,59 @@ class SmokeChecks
                 : $bad('the views carry ' . $count . ' inline style attributes, over the limit of ' . $limit . ' - move them into public/assets/css');
         });
 
+        $add('smoke.ui.fonts_preloaded', 'Smoke · UI', 'The two brand fonts are preloaded with the exact url the CSS asks for', static function () use ($root, $ok, $bad): array {
+            // Both faces paint above the fold (Playfair in the hero title,
+            // Inter in its buttons). Without a preload the browser discovers
+            // them only after the stylesheet parses, the swap re-widths the
+            // centred hero buttons, and PageSpeed reports a 0.28 CLS that
+            // costs the whole desktop score. The href must match the CSS url
+            // EXACTLY (no ?v=): a mismatch downloads the font twice and the
+            // shift stays.
+            $layout = (string) @file_get_contents($root . '/views/layout.php');
+            $base   = (string) @file_get_contents($root . '/app/Core/theme_base.css');
+            $problems = [];
+
+            foreach (['inter-latin-var.woff2', 'playfair-latin-var.woff2'] as $file) {
+                if (strpos($base, $file) === false) {
+                    $problems[] = 'theme_base.css no longer declares ' . $file;
+                }
+                // The preload must use url() - asset_url() would append ?v= and
+                // not match the @font-face.
+                // The wrapper matters: "asset_url('/assets/fonts/x')" CONTAINS
+                // "url('/assets/fonts/x')", so a bare needle passes while the
+                // page actually downloads the font twice.
+                if (strpos($layout, "e(url('/assets/fonts/" . $file . "'))") === false) {
+                    $problems[] = 'layout.php must preload /assets/fonts/' . $file . ' with e(url(...)), not asset_url()';
+                }
+            }
+
+            // Line-based, not a regex: the tag embeds PHP, and a `[^>]*` match
+            // stops at the first angle bracket it meets (the close tag), before
+            // the attributes that matter. Each preload is one line in the
+            // source.
+            $preloads = [];
+            foreach (explode("\n", $layout) as $line) {
+                if (strpos($line, 'rel="preload" as="font"') !== false) {
+                    $preloads[] = $line;
+                }
+            }
+            if (count($preloads) !== 2) {
+                $problems[] = 'layout.php must carry exactly two font preloads (found ' . count($preloads) . ')';
+            }
+            foreach ($preloads as $tag) {
+                if (strpos($tag, 'crossorigin') === false) {
+                    $problems[] = 'a font preload is missing crossorigin (fonts are fetched in CORS mode, even same-origin)';
+                }
+                if (strpos($tag, 'type="font/woff2"') === false) {
+                    $problems[] = 'a font preload is missing type="font/woff2"';
+                }
+            }
+
+            return $problems === []
+                ? $ok('Inter + Playfair preloaded from the exact @font-face urls')
+                : $bad(implode('; ', $problems));
+        });
+
         $add('smoke.ui.utility_classes_defined', 'Smoke · UI', 'Every utility class a view uses is actually defined', static function () use ($root, $ok, $bad): array {
             // A typo in a utility class is silent: the element just renders
             // unstyled. This catches it. The utilities live in their own
