@@ -11,12 +11,12 @@ $canOperate = \App\Core\Auth::can('system_ops');
     <?php
         $diskPct = (float) $diskFree / (float) $diskTotal * 100;
         if ($diskPct < 10): ?>
-        <div style="background:var(--adm-err-bg);border:1px solid var(--adm-err-border);color:var(--adm-err);border-radius:8px;padding:.75rem 1rem;margin-bottom:1rem;font-size:.9rem;">
+        <div class="sys-alert-err">
             <b>Danger:</b> only <?= number_format((float) $diskFree / 1073741824, 1) ?> GB free (<?= number_format($diskPct, 1) ?>%).
             Free disk space is critically low — clean up or extend the volume soon.
         </div>
     <?php elseif ($diskPct < 25): ?>
-        <div style="background:var(--adm-warn-bg);border:1px solid var(--adm-warn-border);color:var(--adm-warn);border-radius:8px;padding:.75rem 1rem;margin-bottom:1rem;font-size:.9rem;">
+        <div class="sys-alert-warn">
             <b>Warning:</b> <?= number_format((float) $diskFree / 1073741824, 1) ?> GB free (<?= number_format($diskPct, 1) ?>%).
             Consider cleaning up or extending storage.
         </div>
@@ -39,10 +39,10 @@ $canOperate = \App\Core\Auth::can('system_ops');
 </nav>
 <div class="sys-grid">
     <!-- Traffic & revenue -->
-    <div class="sys-card" style="grid-column:span 2;">
+    <div class="sys-card sys-span-2" >
         <h2>Traffic &amp; revenue</h2>
         <?php $fin = $analytics['finance']; $tr = $analytics['traffic']; ?>
-        <table style="margin-bottom:.75rem;">
+        <table class="sys-mb-md">
             <tr>
                 <th>Revenue MTD</th><td><?= '$' . number_format((float) $fin['mtd_revenue'], 2) ?></td>
                 <th>Revenue 12 months</th><td><?= '$' . number_format((float) $fin['total_12mo'], 2) ?></td>
@@ -54,29 +54,29 @@ $canOperate = \App\Core\Auth::can('system_ops');
                 <th>New galleries (30d)</th><td><?= number_format((int) $tr['new_galleries'][count($tr['new_galleries']) - 1]) ?></td>
             </tr>
         </table>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;">
+        <div class="sys-grid-auto">
             <div>
-                <p class="muted" style="font-size:.8rem;margin:.25rem 0;">Revenue per month</p>
+                <p class="muted sys-80-my-sm" >Revenue per month</p>
                 <?= \App\Core\Charts::bars($fin['labels'], $fin['revenue'], 480, 130, '#16a34a', '$%.0f') ?>
             </div>
             <div>
-                <p class="muted" style="font-size:.8rem;margin:.25rem 0;">New paid subscriptions per month</p>
+                <p class="muted sys-80-my-sm" >New paid subscriptions per month</p>
                 <?= \App\Core\Charts::bars($fin['labels'], $fin['new_paid'], 480, 130, '#2563eb', '%d') ?>
             </div>
             <div>
-                <p class="muted" style="font-size:.8rem;margin:.25rem 0;">Gallery views per month</p>
+                <p class="muted sys-80-my-sm" >Gallery views per month</p>
                 <?= \App\Core\Charts::bars($tr['labels'], $tr['views'], 480, 130, '#6d2ea8', '%s') ?>
             </div>
             <div>
-                <p class="muted" style="font-size:.8rem;margin:.25rem 0;">Unique viewers per month</p>
+                <p class="muted sys-80-my-sm" >Unique viewers per month</p>
                 <?= \App\Core\Charts::bars($tr['labels'], $tr['uniques'], 480, 130, '#d946ef', '%s') ?>
             </div>
             <div>
-                <p class="muted" style="font-size:.8rem;margin:.25rem 0;">New galleries per month</p>
+                <p class="muted sys-80-my-sm" >New galleries per month</p>
                 <?= \App\Core\Charts::bars($tr['labels'], $tr['new_galleries'], 480, 130, '#0ea5e9', '%d') ?>
             </div>
             <div>
-                <p class="muted" style="font-size:.8rem;margin:.25rem 0;">Members by tier</p>
+                <p class="muted sys-80-my-sm" >Members by tier</p>
                 <?= \App\Core\Charts::pie(array_values(array_map(
                     static fn (string $tier, array $t): array => ['label' => $tier . ' (' . $t['members'] . ')', 'value' => $t['members'], 'color' => ['#6d2ea8', '#2563eb', '#16a34a'][min((int) $t['level'] - 1, 2)]],
                     array_keys($analytics['plans']['by_tier']),
@@ -145,7 +145,7 @@ $canOperate = \App\Core\Auth::can('system_ops');
                 <?php endforeach; ?>
             </tbody>
         </table>
-        <p class="muted" style="font-size:.8rem;margin:.5rem 0 0;">Queries slower than 1 second are logged to <code>storage/logs/slow-queries.json</code> (last 50) and the server error log as <code>[db-slow]</code>.</p>
+        <p class="muted sys-80-mt-sm" >Queries slower than 1 second are logged to <code>storage/logs/slow-queries.json</code> (last 50) and the server error log as <code>[db-slow]</code>.</p>
     </div>
     <?php endif; ?>
 
@@ -161,7 +161,7 @@ $canOperate = \App\Core\Auth::can('system_ops');
                 <span class="sys-bad"><?= (int) $phpErrors['since'] ?> new</span>
             <?php endif; ?>
         </h2>
-        <p class="muted" style="font-size:.8rem;margin:0 0 .5rem;">
+        <p class="muted sys-80-mb-sm" >
             Newest fatal / parse errors from <code>storage/logs/php-error.log</code>.
             <?php if (!empty($phpErrors['reviewed_at'])): ?>
                 Last reviewed <?= e((string) $phpErrors['reviewed_at']) ?>.
@@ -174,9 +174,9 @@ $canOperate = \App\Core\Auth::can('system_ops');
             <p class="sys-ok">No PHP fatal or parse errors in the log.</p>
         <?php else: ?>
             <?php if (!empty($phpErrors['truncated'])): ?>
-                <p class="muted" style="font-size:.8rem;">Showing the newest errors only.</p>
+                <p class="muted sys-80" >Showing the newest errors only.</p>
             <?php endif; ?>
-            <pre tabindex="0" class="u-fs-075" style="max-height:14rem;overflow:auto;margin:0 0 .6rem;white-space:pre-wrap;"><?php
+            <pre tabindex="0" class="u-fs-075 sys-log-box" ><?php
                 foreach (array_slice($phpErrors['lines'], -10) as $phpLine) {
                     echo e($phpLine), "\n";
                 }
@@ -250,7 +250,7 @@ $canOperate = \App\Core\Auth::can('system_ops');
 
         <h2 class="u-mt-1">Scheduled housekeeping</h2>
         <?php $cronState = ($cronAgeMin === null) ? 'never run'
-            : (($cronAgeMin > 45) ? '<b style="color:var(--adm-warn);">last run ' . (int) $cronAgeMin . ' min ago</b>'
+            : (($cronAgeMin > 45) ? '<b class="is-warn">last run ' . (int) $cronAgeMin . ' min ago</b>'
                                   : 'last run ' . (int) $cronAgeMin . ' min ago'); ?>
         <p class="muted u-fs-085">
             Expires overdue subscriptions, removes staging folders idle 72h+, keeps the
@@ -262,7 +262,7 @@ $canOperate = \App\Core\Auth::can('system_ops');
             <?= csrf_field() ?>
             <button class="btn" type="submit">Run housekeeping now</button>
         </form>
-        <form class="sys-actions" method="post" action="<?= url('/admin/system/paypal-reconcile') ?>" style="margin-top:.5rem;">
+        <form class="sys-actions sys-mt-sm" method="post" action="<?= url('/admin/system/paypal-reconcile') ?>" >
             <?= csrf_field() ?>
             <button class="btn" type="submit">Run PayPal reconciliation now</button>
         </form>
@@ -282,7 +282,7 @@ $canOperate = \App\Core\Auth::can('system_ops');
             <?= count($dup['near'] ?? []) ?> near-duplicate pair<?= count($dup['near'] ?? []) === 1 ? '' : 's' ?>.
         </p>
         <?php if ($dupExact !== []): ?>
-            <ul style="margin:0 0 .75rem;padding-left:1.2rem;">
+            <ul class="sys-list">
                 <?php foreach (array_slice($dupExact, 0, 6) as $g): ?>
                     <li class="u-fs-085">
                         <?php foreach ($g['galleries'] as $i => $gg): ?>
@@ -297,20 +297,20 @@ $canOperate = \App\Core\Auth::can('system_ops');
                 <?php endif; ?>
             </ul>
         <?php else: ?>
-            <p class="muted" style="margin:.25rem 0 .75rem;">No duplicate galleries found.</p>
+            <p class="muted sys-my" >No duplicate galleries found.</p>
         <?php endif; ?>
         <form class="sys-actions" method="post" action="<?= url('/admin/system/duplicates/scan') ?>">
             <?= csrf_field() ?>
             <button class="btn" type="submit">Scan now</button>
         </form>
-        <p class="muted" style="font-size:.8rem;margin:.5rem 0 0;">Remove copies from the gallery management page's <b>Duplicate galleries</b> section (soft-delete; shared media is preserved). A summary is also emailed weekly when duplicates exist.</p>
+        <p class="muted sys-80-mt-sm" >Remove copies from the gallery management page's <b>Duplicate galleries</b> section (soft-delete; shared media is preserved). A summary is also emailed weekly when duplicates exist.</p>
     </div>
 
     <!-- Media variants -->
     <div class="sys-card" id="sys-media">
         <h2>Media thumbnails</h2>
         <?php if ($variants['running']): ?>
-            <p><b style="color:var(--adm-warn);">Regeneration in progress… refresh to update.</b></p>
+            <p><b class="is-warn">Regeneration in progress… refresh to update.</b></p>
         <?php endif; ?>
         <p class="muted u-fs-085">
             <?= (int) $variants['total'] ?> media items ·
@@ -325,7 +325,7 @@ $canOperate = \App\Core\Auth::can('system_ops');
         <?php if (!empty($storageTrend['gb'])): ?>
             <h2 class="u-mt-1">Storage growth (GB)</h2>
             <?= \App\Core\Charts::sparkline($storageTrend['gb'], 300, 48, '#0ea5e9') ?>
-            <p class="muted" style="margin:.25rem 0 0;font-size:.8rem;">
+            <p class="muted sys-80-mt-xs" >
                 <?= e((string) reset($storageTrend['gb'])) ?> GB → <b><?= e((string) end($storageTrend['gb'])) ?> GB</b>
                 over last <?= count($storageTrend['gb']) ?> day(s)
             </p>
@@ -345,7 +345,7 @@ $canOperate = \App\Core\Auth::can('system_ops');
     <!-- API health -->
     <div class="sys-card" id="api-health">
         <h2>API health</h2>
-        <table class="sys-api-table" style="width:100%;font-size:.85rem;">
+        <table class="sys-api-table sys-input-full" >
             <thead>
                 <tr><th class="ap-integ-col u-left">Integration</th><th class="ap-status-col u-left">Status</th><th class="ap-summary-col u-left">Detail</th><th class="ap-test-col"></th></tr>
             </thead>
@@ -379,7 +379,7 @@ $canOperate = \App\Core\Auth::can('system_ops');
             <?= csrf_field() ?>
             <button class="btn" type="submit">Test all APIs</button>
         </form>
-        <p class="muted" style="font-size:.75rem;margin:.5rem 0 0;line-height:1.5;">
+        <p class="muted sys-75-mt-lh" >
             Live probes run only when a test button is pressed and are cached in
             <code>storage/logs/api_health.json</code>. X/Reddit use the Auto Poster credentials, PayPal probes the
             enabled processor, mail sends a probe message over SMTP, and the offsite row reflects the last backup sync.
@@ -391,7 +391,7 @@ $canOperate = \App\Core\Auth::can('system_ops');
 <div class="sys-stack">
     <!-- Cron jobs -->
         <div class="sys-card" id="sys-tasks">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;">
+        <div class="sys-bar">
             <h2>Scheduled tasks (cron)</h2>
             <?php $cronOkCount = count(array_filter($cronJobs ?? [], fn($j) => !empty($j['ok']))); ?>
             <span class="muted u-fs-085">
@@ -399,7 +399,7 @@ $canOperate = \App\Core\Auth::can('system_ops');
             </span>
         </div>
         <?php if (empty($cronJobs)): ?>
-            <p class="muted" style="margin-top:.5rem;font-size:.85rem;">
+            <p class="muted sys-mt-sm-85" >
                 No scheduled-task log files found. Install the cron entries from
                 <code>docs/MIGRATION.md</code> (gallery-housekeeping, gallery-autopost,
                 gallery-backup, gallery-restore-drill) and they will appear here.
@@ -470,24 +470,24 @@ $canOperate = \App\Core\Auth::can('system_ops');
                                     <?php elseif ($cronCardId === 'backup'): ?>
                                         monthly on the
                                         <input type="number" name="cron_backup_day" min="1" max="28"
-                                               value="<?= (int) ($cronSchedule['backup']['day_of_month'] ?? 1) ?>" style="width:3.4rem;"
+                                               value="<?= (int) ($cronSchedule['backup']['day_of_month'] ?? 1) ?>" class="sys-w-34"
                                                aria-label="Backup day of month">
                                         at
                                         <input type="number" name="cron_backup_hour" min="0" max="23"
-                                               value="<?= (int) ($cronSchedule['backup']['hour'] ?? 3) ?>" style="width:3.4rem;"
+                                               value="<?= (int) ($cronSchedule['backup']['hour'] ?? 3) ?>" class="sys-w-34"
                                                aria-label="Backup hour">
                                         :
                                         <input type="number" name="cron_backup_minute" min="0" max="59"
-                                               value="<?= (int) ($cronSchedule['backup']['minute'] ?? 0) ?>" style="width:3.4rem;"
+                                               value="<?= (int) ($cronSchedule['backup']['minute'] ?? 0) ?>" class="sys-w-34"
                                                aria-label="Backup minute">
                                     <?php elseif ($cronCardId === 'db-dump'): ?>
                                         daily at
                                         <input type="number" name="cron_db_dump_hour" min="0" max="23"
-                                               value="<?= (int) ($cronSchedule['db_dump']['hour'] ?? 4) ?>" style="width:3.4rem;"
+                                               value="<?= (int) ($cronSchedule['db_dump']['hour'] ?? 4) ?>" class="sys-w-34"
                                                aria-label="DB dump hour">
                                         :
                                         <input type="number" name="cron_db_dump_minute" min="0" max="59"
-                                               value="<?= (int) ($cronSchedule['db_dump']['minute'] ?? 0) ?>" style="width:3.4rem;"
+                                               value="<?= (int) ($cronSchedule['db_dump']['minute'] ?? 0) ?>" class="sys-w-34"
                                                aria-label="DB dump minute">
                                     <?php elseif ($cronCardId === 'restore-drill'): ?>
                                         <select name="cron_drill_dow" aria-label="Restore drill day of week">
@@ -498,17 +498,17 @@ $canOperate = \App\Core\Auth::can('system_ops');
                                         </select>
                                         at
                                         <input type="number" name="cron_drill_hour" min="0" max="23"
-                                               value="<?= (int) ($cronSchedule['restore-drill']['hour'] ?? 4) ?>" style="width:3.4rem;"
+                                               value="<?= (int) ($cronSchedule['restore-drill']['hour'] ?? 4) ?>" class="sys-w-34"
                                                aria-label="Restore drill hour">
                                         :
                                         <input type="number" name="cron_drill_minute" min="0" max="59"
-                                               value="<?= (int) ($cronSchedule['restore-drill']['minute'] ?? 0) ?>" style="width:3.4rem;"
+                                               value="<?= (int) ($cronSchedule['restore-drill']['minute'] ?? 0) ?>" class="sys-w-34"
                                                aria-label="Restore drill minute">
                                     <?php endif; ?>
                                 </div>
                                 <button class="btn cron-save" type="submit">Save &amp; apply</button>
                             </form>
-                            <p class="muted" style="margin:0;font-size:.72rem;">
+                            <p class="muted sys-72-m0" >
                                 Writes <code>storage/cron/schedules.json</code> and applies to
                                 <code>/etc/cron.d/</code>, restarting the worker services.
                             </p>
@@ -522,7 +522,7 @@ $canOperate = \App\Core\Auth::can('system_ops');
     <!-- Uploads -->
     <div class="sys-card">
         <h2>Uploads</h2>
-        <p class="muted" style="margin:.5rem 0 0;">
+        <p class="muted sys-mt" >
             Abandoned uploads and orphaned files are handled on one page:
             <a href="<?= url('/admin/abandoned-uploads') ?>">Uploads &amp; Orphans</a>.
         </p>
@@ -532,19 +532,19 @@ $canOperate = \App\Core\Auth::can('system_ops');
     <div class="sys-card">
         <h2>Backups</h2>
         <?php if (!empty($backupFailure)): ?>
-            <p style="background:var(--adm-err-bg);border:1px solid var(--adm-err-border);color:var(--adm-err);padding:.4rem .6rem;border-radius:var(--border-radius);font-size:.85rem;">
+            <p class="sys-alert-err-inline">
                 <b>Last run failed:</b> <?= e((string) $backupFailure) ?>
             </p>
         <?php endif; ?>
         <?php if (!empty($lastSync)): ?>
-            <p style="font-size:.85rem;margin:.25rem 0 .5rem;">
+            <p class="sys-85-my">
                 Last archive: <code><?= e((string) $lastSync['file'] ?? '') ?></code>
                 at <?= e((string) $lastSync['at'] ?? '') ?>
                 — verify ✓, offsite copy
                 <?php if ((int) ($lastSync['sync_rc'] ?? -1) === 0): ?>
-                    <b style="color:var(--success-text,#15803d);">synced ✓</b>
+                    <b class="sys-ok-text">synced ✓</b>
                 <?php else: ?>
-                    <b style="color:var(--adm-warn);">not configured / rc=<?= (int) $lastSync['sync_rc'] ?></b>
+                    <b class="is-warn">not configured / rc=<?= (int) $lastSync['sync_rc'] ?></b>
                 <?php endif; ?>
                 (BACKUP_SYNC_CMD)
             </p>
@@ -553,7 +553,7 @@ $canOperate = \App\Core\Auth::can('system_ops');
             <?= csrf_field() ?>
             <button class="btn" type="submit"<?= !empty($backupRunning) ? ' disabled' : '' ?>>Create backup now</button>
             <?php if (!empty($backupRunning)): ?>
-                <b style="color:var(--adm-warn);">Backup in progress… refresh to update.</b>
+                <b class="is-warn">Backup in progress… refresh to update.</b>
             <?php else: ?>
                 <span class="muted">Database + uploaded media (.tar.gz, split into 4 GB parts for parallel offsite sync)</span>
             <?php endif; ?>
@@ -566,7 +566,7 @@ $canOperate = \App\Core\Auth::can('system_ops');
                         <td><code><?= e($backup['name']) ?></code></td>
                         <td><?= number_format($backup['size'] / 1048576, 1) ?> MB<?= !empty($backup['parts']) ? ' <span class="muted">(' . (int) $backup['parts'] . ' parts)</span>' : '' ?></td>
                         <td><?= e(tzdate('Y-m-d H:i', $backup['time'])) ?></td>
-                        <td style="white-space:nowrap;">
+                        <td class="sys-nowrap">
                             <a class="btn btn-sm" href="<?= url('/admin/system/backups/' . rawurlencode($backup['name'])) ?>">Download</a>
                             <?php if ($canOperate): ?><form class="inline" method="post" action="<?= url('/admin/system/backups/' . rawurlencode($backup['name']) . '/delete') ?>"
                                   data-confirm="Delete this backup?">
@@ -577,7 +577,7 @@ $canOperate = \App\Core\Auth::can('system_ops');
                 <?php endforeach; ?>
             </table>
         <?php else: ?>
-            <p class="muted" style="margin-top:.5rem;">No backups yet.</p>
+            <p class="muted sys-mt-sm" >No backups yet.</p>
         <?php endif; ?>
     </div>
 
@@ -636,9 +636,9 @@ $canOperate = \App\Core\Auth::can('system_ops');
     <!-- Login security -->
     <div class="sys-card" id="sys-security">
         <h2>Login security</h2>
-        <p style="margin:.25rem 0 .5rem;">
+        <p class="sys-my-sm">
             Failed logins last hour:
-            <b style="font-size:1.1rem;" class="<?= $security['fails_hour'] >= 25 ? 'sys-bad' : 'sys-ok' ?>">
+            <b class="<?= $security['fails_hour'] >= 25 ? 'sys-bad' : 'sys-ok' ?> sys-11">
                 <?= number_format((int) $security['fails_hour']) ?>
             </b>
             <span class="muted">(lockout: <?= (int) $security['max_pair'] ?> per account+IP,
@@ -646,7 +646,7 @@ $canOperate = \App\Core\Auth::can('system_ops');
                 <?= (int) $security['window_min'] ?> min window)</span>
         </p>
 
-        <table style="margin-top:.5rem;">
+        <table class="sys-mt-sm">
             <tr><th>Top IPs (24h)</th><th>Fails</th><th>Targeting</th></tr>
             <?php foreach ($security['top_ips'] as $row): ?>
                 <tr>
@@ -667,8 +667,8 @@ $canOperate = \App\Core\Auth::can('system_ops');
         </table>
 
         <?php if ($security['locked_pairs'] || $security['locked_ips']): ?>
-            <p style="margin-top:.75rem;font-size:.85rem;"><b>Currently locked out:</b></p>
-            <ul style="margin:.25rem 0 0;padding-left:1.25rem;font-size:.85rem;">
+            <p class="sys-mt-md-85"><b>Currently locked out:</b></p>
+            <ul class="sys-list-85">
                 <?php foreach ($security['locked_ips'] as $row): ?>
                     <li>IP <code><?= e((string) $row['ip']) ?></code> — <?= (int) $row['c'] ?> fails</li>
                 <?php endforeach; ?>
@@ -677,7 +677,7 @@ $canOperate = \App\Core\Auth::can('system_ops');
                 <?php endforeach; ?>
             </ul>
         <?php else: ?>
-            <p class="muted" style="margin-top:.5rem;">Nothing currently locked out.</p>
+            <p class="muted sys-mt-sm" >Nothing currently locked out.</p>
         <?php endif; ?>
     </div>
 </div>

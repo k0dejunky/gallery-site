@@ -3974,3 +3974,38 @@ th.adm-inline-pending {
 .admin-theme .admin-main .ap-table-foot { padding:.6rem 1.1rem;text-align:right;border-top:1px solid var(--pink-300); }
 .admin-theme .admin-main .ap-80 { font-size:.8rem; }
 .admin-theme .admin-main .ap-normal-inline { font-weight:normal;display:flex;align-items:center;gap:.5rem; }
+
+/* ---------- System page ----------------------------------------------
+   views/admin/system.php carried 48 style attributes; they become these
+   classes. Scoped .admin-main so a migrated CONTROL is not overridden by
+   .admin-theme input[type="text"] (0,2,1) - see the auto-poster block. */
+.admin-theme .admin-main .sys-w-34 { width:3.4rem; }
+.admin-theme .admin-main .sys-80-my-sm { font-size:.8rem;margin:.25rem 0; }
+.admin-theme .admin-main .is-warn { color:var(--adm-warn); }
+.admin-theme .admin-main .sys-mt-sm { margin-top:.5rem; }
+.admin-theme .admin-main .sys-80-mt-sm { font-size:.8rem;margin:.5rem 0 0; }
+.admin-theme .admin-main .sys-alert-err { background:var(--adm-err-bg);border:1px solid var(--adm-err-border);color:var(--adm-err);border-radius:8px;padding:.75rem 1rem;margin-bottom:1rem;font-size:.9rem; }
+.admin-theme .admin-main .sys-alert-warn { background:var(--adm-warn-bg);border:1px solid var(--adm-warn-border);color:var(--adm-warn);border-radius:8px;padding:.75rem 1rem;margin-bottom:1rem;font-size:.9rem; }
+.admin-theme .admin-main .sys-span-2 { grid-column:span 2; }
+.admin-theme .admin-main .sys-mb-md { margin-bottom:.75rem; }
+.admin-theme .admin-main .sys-grid-auto { display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem; }
+.admin-theme .admin-main .sys-80-mb-sm { font-size:.8rem;margin:0 0 .5rem; }
+.admin-theme .admin-main .sys-80 { font-size:.8rem; }
+.admin-theme .admin-main .sys-log-box { max-height:14rem;overflow:auto;margin:0 0 .6rem;white-space:pre-wrap; }
+.admin-theme .admin-main .sys-list { margin:0 0 .75rem;padding-left:1.2rem; }
+.admin-theme .admin-main .sys-my { margin:.25rem 0 .75rem; }
+.admin-theme .admin-main .sys-80-mt-xs { margin:.25rem 0 0;font-size:.8rem; }
+.admin-theme .admin-main .sys-input-full { width:100%;font-size:.85rem; }
+.admin-theme .admin-main .sys-75-mt-lh { font-size:.75rem;margin:.5rem 0 0;line-height:1.5; }
+.admin-theme .admin-main .sys-bar { display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap; }
+.admin-theme .admin-main .sys-mt-sm-85 { margin-top:.5rem;font-size:.85rem; }
+.admin-theme .admin-main .sys-72-m0 { margin:0;font-size:.72rem; }
+.admin-theme .admin-main .sys-mt { margin:.5rem 0 0; }
+.admin-theme .admin-main .sys-alert-err-inline { background:var(--adm-err-bg);border:1px solid var(--adm-err-border);color:var(--adm-err);padding:.4rem .6rem;border-radius:8px;font-size:.85rem; }
+.admin-theme .admin-main .sys-85-my { font-size:.85rem;margin:.25rem 0 .5rem; }
+.admin-theme .admin-main .sys-ok-text { color:var(--success-text,#15803d); }
+.admin-theme .admin-main .sys-nowrap { white-space:nowrap; }
+.admin-theme .admin-main .sys-my-sm { margin:.25rem 0 .5rem; }
+.admin-theme .admin-main .sys-11 { font-size:1.1rem; }
+.admin-theme .admin-main .sys-mt-md-85 { margin-top:.75rem;font-size:.85rem; }
+.admin-theme .admin-main .sys-list-85 { margin:.25rem 0 0;padding-left:1.25rem;font-size:.85rem; }

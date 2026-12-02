@@ -1484,8 +1484,8 @@ class SmokeChecks
             // attributes: layout one-offs became classes, dynamic values became
             // is-ok/is-err or a <progress>) -> 605 (the auto-poster page's 88
             // attributes, the admin layout's impersonation banner and the four
-            // Charts <svg> blocks).
-            $limit = 605;
+            // Charts <svg> blocks) -> 557 (the System page's 48).
+            $limit = 557;
             $count = 0;
             $files = array_merge(glob($root . '/views/*.php') ?: [], glob($root . '/views/*/*.php') ?: []);
             foreach ($files as $file) {
