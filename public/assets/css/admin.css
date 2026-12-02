@@ -4164,3 +4164,36 @@ th.adm-inline-pending {
 .admin-theme .admin-main .us-flex-1 { flex:1; }
 .admin-theme .admin-main .us-nowrap { white-space:nowrap; }
 .admin-theme .admin-main .us-pre { white-space:pre-wrap; }
+
+/* ---------- Category suggestions ----------------------------------------
+   views/admin/category_suggestions.php carried 17 style attributes; they become these classes. */
+.admin-theme .admin-main .cs-tile { border:1px solid var(--card-border,#ddd);border-radius:8px;padding:.75rem 1rem;background:var(--card-bg,#fff); }
+.admin-theme .admin-main .cs-inline { display:inline; }
+.admin-theme .admin-main .cs-toolbar { display:flex;gap:1rem;flex-wrap:wrap;margin:1rem 0; }
+.admin-theme .admin-main .cs-my { margin:.75rem 0; }
+.admin-theme .admin-main .cs-card { border:1px solid var(--card-border,#ddd);border-radius:8px;background:var(--card-bg,#fff);margin-bottom:1rem;display:flex;gap:1rem;align-items:flex-start; } /* padding:1rem stays INLINE: the card is a direct child of .admin-main and the base gutter rule forces 24px. */
+.admin-theme .admin-main .cs-thumb { object-fit:cover;border-radius:6px;flex-shrink:0; }
+.admin-theme .admin-main .cs-flex { flex:1;min-width:0; }
+.admin-theme .admin-main .cs-85 { font-size:.85em; }
+.admin-theme .admin-main .cs-mt-6 { margin-top:.6rem; }
+.admin-theme .admin-main .cs-inline-flex { display:inline-flex;align-items:center;gap:.4rem; }
+.admin-theme .admin-main .cs-80 { font-size:.8em; }
+.admin-theme .admin-main .cs-actions { margin-top:.6rem;display:flex;gap:.5rem;flex-wrap:wrap; }
+.admin-theme .admin-main .cs-foot { display:flex;gap:.6rem;align-items:center;margin-top:1rem; }
+.admin-theme .admin-main .cs-tile-err { border-color:var(--adm-err); }
+
+/* ---------- Description suggestions -------------------------------------
+   views/admin/description_suggestions.php carried 16 style attributes; they become these classes. */
+.admin-theme .admin-main .ds-tile { border:1px solid var(--card-border,#ddd);border-radius:8px;padding:.75rem 1rem;background:var(--card-bg,#fff); }
+.admin-theme .admin-main .ds-85 { font-size:.85em; }
+.admin-theme .admin-main .ds-toolbar { display:flex;gap:1rem;flex-wrap:wrap;margin:1rem 0; }
+.admin-theme .admin-main .ds-my { margin:.75rem 0; }
+.admin-theme .admin-main .ds-card { border:1px solid var(--card-border,#ddd);border-radius:8px;background:var(--card-bg,#fff);margin-bottom:1rem;display:flex;gap:1rem;align-items:flex-start; } /* padding:1rem stays INLINE: the card is a direct child of .admin-main and the base gutter rule forces 24px. */
+.admin-theme .admin-main .ds-thumb { object-fit:cover;border-radius:6px;flex-shrink:0; }
+.admin-theme .admin-main .ds-flex { flex:1;min-width:0; }
+.admin-theme .admin-main .ds-mt-6 { margin-top:.6rem; }
+.admin-theme .admin-main .ds-actions-center { margin-top:.5rem;display:flex;gap:.5rem;flex-wrap:wrap;align-items:center; }
+.admin-theme .admin-main .ds-actions { margin-top:.5rem;display:flex;gap:.5rem;flex-wrap:wrap; }
+.admin-theme .admin-main .ds-note { margin:.5rem 0 0;font-size:.85em; }
+.admin-theme .admin-main .ds-foot { display:flex;gap:.6rem;align-items:center;margin-top:1rem; }
+.admin-theme .admin-main .ds-tile-err { border-color:var(--adm-err); }

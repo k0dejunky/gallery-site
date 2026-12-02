@@ -8,24 +8,24 @@
     <a href="<?= url('/admin/category-suggestions/learned') ?>">What the AI has learned &rarr;</a>
 </p>
 
-<section style="display:flex;gap:1rem;flex-wrap:wrap;margin:1rem 0;">
-    <div style="border:1px solid var(--card-border,#ddd);border-radius:8px;padding:.75rem 1rem;background:var(--card-bg,#fff);">
+<section class="cs-toolbar">
+    <div class="cs-tile">
         <strong><?= (int) $stats['galleries'] ?></strong> galler<?= (int) $stats['galleries'] === 1 ? 'y' : 'ies' ?> with suggestions
         <span class="muted">(<?= (int) $stats['pending'] ?> proposals)</span>
     </div>
-    <div style="border:1px solid var(--card-border,#ddd);border-radius:8px;padding:.75rem 1rem;background:var(--card-bg,#fff);">
+    <div class="cs-tile">
         <strong><?= (int) $stats['queued'] ?></strong> queued / running
     </div>
-    <div style="border:1px solid var(--card-border,#ddd);border-radius:8px;padding:.75rem 1rem;background:var(--card-bg,#fff);<?= $stats['errors'] > 0 ? 'border-color:var(--adm-err);' : '' ?>">
+    <div class="cs-tile<?= $stats['errors'] > 0 ? ' cs-tile-err' : '' ?>">
         <strong><?= (int) $stats['errors'] ?></strong> error<?= $stats['errors'] === 1 ? '' : 's' ?>
     </div>
-    <div style="border:1px solid var(--card-border,#ddd);border-radius:8px;padding:.75rem 1rem;background:var(--card-bg,#fff);">
+    <div class="cs-tile">
         <strong><?= (int) $stats['uncategorized'] ?></strong> uncategorized galler<?= (int) $stats['uncategorized'] === 1 ? 'y' : 'ies' ?>
     </div>
 </section>
 
 <?php if ($stats['uncategorized'] > 0): ?>
-<p style="margin:.75rem 0;">
+<p class="cs-my">
     <form class="inline" method="post" action="<?= url('/admin/category-suggestions/backfill') ?>">
         <?= csrf_field() ?>
         <button type="submit" class="btn btn-sm">Analyze uncategorized galleries (<?= (int) $stats['uncategorized'] ?>)</button>
@@ -38,19 +38,19 @@
     <p class="muted u-mt-15">No pending suggestions. Galleries are analyzed automatically after upload (or use the backfill above).</p>
 <?php else: ?>
     <?php foreach ($listing['rows'] as $row): $g = $row['gallery']; ?>
-        <section style="border:1px solid var(--card-border,#ddd);border-radius:8px;padding:1rem;background:var(--card-bg,#fff);margin-bottom:1rem;display:flex;gap:1rem;align-items:flex-start;">
+        <section class="cs-card" style="padding:1rem;">
             <?php if (!empty($row['cover'])): ?>
-                <img src="<?= e(file_url($row['cover'], 'thumb')) ?>" alt="" width="120" height="90" style="object-fit:cover;border-radius:6px;flex-shrink:0;" loading="lazy">
+                <img src="<?= e(file_url($row['cover'], 'thumb')) ?>" alt="" width="120" height="90" class="cs-thumb" loading="lazy">
             <?php endif; ?>
-            <div style="flex:1;min-width:0;">
+            <div class="cs-flex">
                 <strong><a href="<?= url('/admin/galleries/' . (int) $g['id']) ?>"><?= e($g['title']) ?></a></strong>
-                <div class="muted" style="font-size:.85em;">Gallery #<?= (int) $g['id'] ?><?= !empty($row['analyzed_at']) ? ' · analyzed ' . e((string) $row['analyzed_at']) : '' ?></div>
-                <div class="chips" style="margin-top:.6rem;">
+                <div class="muted cs-85" >Gallery #<?= (int) $g['id'] ?><?= !empty($row['analyzed_at']) ? ' · analyzed ' . e((string) $row['analyzed_at']) : '' ?></div>
+                <div class="chips cs-mt-6" >
                     <?php foreach ($row['suggestions'] as $s): ?>
-                        <span class="chip" style="display:inline-flex;align-items:center;gap:.4rem;">
+                        <span class="chip cs-inline-flex" >
                             <?= e($s['category_name']) ?>
                             <?php if ($s['confidence'] !== null): ?>
-                                <span class="muted" style="font-size:.8em;"><?= (int) round((float) $s['confidence'] * 100) ?>%</span>
+                                <span class="muted cs-80" ><?= (int) round((float) $s['confidence'] * 100) ?>%</span>
                             <?php endif; ?>
                             <?php if (($s['source'] ?? 'model') === 'retrieved'): ?>
                                 <span class="muted u-fs-085" title="Not proposed by the model: it comes from the editor's own tags on similar galleries.">from similar galleries</span>
@@ -58,12 +58,12 @@
                             <?php if (!empty($s['the_usually_removed'])): ?>
                                 <span class="muted u-fs-085" title="The editor has removed this category before.">the editor removes this</span>
                             <?php endif; ?>
-                            <form class="inline" method="post" action="<?= url('/admin/category-suggestions/accept') ?>" style="display:inline;">
+                            <form class="inline cs-inline" method="post" action="<?= url('/admin/category-suggestions/accept') ?>" >
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="id" value="<?= (int) $s['id'] ?>">
                                 <button type="submit" class="btn btn-sm" title="Accept">✓</button>
                             </form>
-                            <form class="inline" method="post" action="<?= url('/admin/category-suggestions/dismiss') ?>" style="display:inline;">
+                            <form class="inline cs-inline" method="post" action="<?= url('/admin/category-suggestions/dismiss') ?>" >
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="id" value="<?= (int) $s['id'] ?>">
                                 <button type="submit" class="btn btn-sm" title="Dismiss">✕</button>
@@ -71,7 +71,7 @@
                         </span>
                     <?php endforeach; ?>
                 </div>
-                <div style="margin-top:.6rem;display:flex;gap:.5rem;flex-wrap:wrap;">
+                <div class="cs-actions">
                     <form class="inline" method="post" action="<?= url('/admin/category-suggestions/accept-all') ?>">
                         <?= csrf_field() ?>
                         <input type="hidden" name="gallery_id" value="<?= (int) $g['id'] ?>">
@@ -89,7 +89,7 @@
     <?php endforeach; ?>
 
     <?php if ($listing['pages'] > 1): ?>
-        <nav style="display:flex;gap:.6rem;align-items:center;margin-top:1rem;" aria-label="Suggestions pages">
+        <nav class="cs-foot" aria-label="Suggestions pages">
             <?php if ($listing['page'] > 1): ?>
                 <a class="btn btn-sm btn-outline" href="?page=<?= $listing['page'] - 1 ?>">&larr; Prev</a>
             <?php endif; ?>

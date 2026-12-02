@@ -1497,8 +1497,10 @@ class SmokeChecks
             // table cells keep text-align inline - see the td:last-child note)
             // -> 411 (web analytics' 20, one <td> kept inline for the same
             // reason) -> 377 (the emailer's 18 and the user detail page's 18;
-            // two more <td>s keep text-align inline).
-            $limit = 377;
+            // two more <td>s keep text-align inline) -> 344 (the two AI review
+            // queues, 17 + 16; their error border is a PHP-chosen class, and each
+            // proposal card keeps padding:1rem inline - the gutter rule again).
+            $limit = 346;
             $count = 0;
             $files = array_merge(glob($root . '/views/*.php') ?: [], glob($root . '/views/*/*.php') ?: []);
             foreach ($files as $file) {
