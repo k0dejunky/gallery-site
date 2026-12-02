@@ -1491,8 +1491,10 @@ class SmokeChecks
             // <option> keeps an inline colour a class cannot give it in Safari)
             // -> 494 (the gallery manage page's 26) -> 474 (the theme editor's
             // 25; five stay - three swatch colours are PHP values and two use
-            // the member radius token, which an admin class must not carry).
-            $limit = 474;
+            // the member radius token, which an admin class must not carry)
+            // -> 451 (the chat admin page's 23; its online/away colour is a
+            // class chosen in PHP now).
+            $limit = 451;
             $count = 0;
             $files = array_merge(glob($root . '/views/*.php') ?: [], glob($root . '/views/*/*.php') ?: []);
             foreach ($files as $file) {

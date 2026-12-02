@@ -4076,3 +4076,23 @@ th.adm-inline-pending {
 .admin-theme .admin-main .thm-block-mt { display: block; margin-top: var(--spacing-xs); }
 .admin-theme .admin-main .thm-actions { display: flex; gap: var(--spacing-sm); flex-wrap: wrap; margin-bottom: var(--spacing-md); }
 .admin-theme .admin-main .thm-mb { margin-bottom: var(--spacing-sm); }
+
+/* ---------- Chat admin page ---------------------------------------------
+   views/admin/chat.php carried 23 style attributes; they become these classes. The operator online/away colour is a class chosen in PHP (is-ok/is-warn), never an inline style. */
+.admin-theme .admin-main .is-err { color:var(--adm-err); }
+.admin-theme .admin-main .ch-mt-6 { margin-top:.6rem; }
+.admin-theme .admin-main .ch-mt-1 { margin-top:1rem; }
+.admin-theme .admin-main .ch-dim { opacity:.7; }
+.admin-theme .admin-main .ch-hidden-w5 { display:none;width:5rem; }
+.admin-theme .admin-main .ch-note { font-size:.85rem;margin:.75rem 0 0; }
+.admin-theme .admin-main .is-ok { color:var(--adm-ok); }
+.admin-theme .admin-main .ch-row { margin:0;display:flex;align-items:center;gap:.75rem;flex-wrap:wrap; }
+.admin-theme .admin-main .ch-flex-120 { flex:0 1 120px; }
+.admin-theme .admin-main .ch-mt-9 { margin-top:.9rem; }
+.admin-theme .admin-main .ch-maxw-320 { max-width:320px; }
+.admin-theme .admin-main .ch-maxw-280 { max-width:280px; }
+.admin-theme .admin-main .ch-hint { font-size:.78rem;margin-top:.15rem; }
+.admin-theme .admin-main .ch-mt-75-start { margin-top:.75rem;justify-content:flex-start; }
+.admin-theme .admin-main .ch-inline-80 { font-size:.8rem;display:inline-flex;align-items:center;gap:.25rem; }
+.admin-theme .admin-main .ch-hidden { display:none; }
+.admin-theme .admin-main .ch-flex-row { display:flex;gap:.4rem;align-items:center; }

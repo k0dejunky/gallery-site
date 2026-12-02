@@ -41,7 +41,7 @@ $operatorIsOnline = !empty($operatorOnline);
             <small id="waiting-badge">Waiting to be trained</small>
         </div>
         <div class="stat-card">
-            <b style="color:<?= $operatorIsOnline ? 'var(--adm-ok)' : 'var(--adm-warn)' ?>;">
+            <b class="<?= $operatorIsOnline ? 'is-ok' : 'is-warn' ?>">
                 <?= $operatorIsOnline ? 'Online' : 'Away' ?>
             </b>
             <small>Operator presence</small>
@@ -70,18 +70,18 @@ $operatorIsOnline = !empty($operatorOnline);
         </span>
     </div>
 
-    <p class="muted" style="font-size:.85rem;margin:.75rem 0 0;">
+    <p class="muted ch-note" >
         AI base:
         <?php if (!empty($ai['hasBase'])): ?>
-            <strong style="color:var(--adm-ok);">online</strong>
+            <strong class="is-ok">online</strong>
         <?php else: ?>
-            <strong style="color:var(--adm-err);">offline</strong>
+            <strong class="is-err">offline</strong>
         <?php endif; ?>
         &middot;
         <?php if (!empty($ai['hasFine'])): ?>
             fine-tuned model loaded (<code><?= e((string) $finetunedModel) ?></code>)
         <?php elseif (!empty($adapterInstalled)): ?>
-            adapter installed — model <span style="color:var(--adm-err);">not built yet</span>
+            adapter installed — model <span class="is-err">not built yet</span>
         <?php else: ?>
             no adapter installed (retrieval mode only)
         <?php endif; ?>
@@ -97,7 +97,7 @@ $operatorIsOnline = !empty($operatorOnline);
     </div>
 
     <div class="sys-card">
-        <p style="margin:0;display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;">
+        <p class="ch-row">
             <span>
                 <?= (int) $tokenCount ?> device token<?= (int) $tokenCount === 1 ? '' : 's' ?>.
                 A token is needed for every new device, and only a device token can start
@@ -176,7 +176,7 @@ $operatorIsOnline = !empty($operatorOnline);
                 <span>Mute from live chat</span>
                 <input type="email" name="email" required placeholder="member@example.com">
             </label>
-            <label class="adm-field" style="flex:0 1 120px;">
+            <label class="adm-field ch-flex-120" >
                 <span>Hours</span>
                 <input type="number" name="hours" min="1" max="168" value="24">
             </label>
@@ -184,7 +184,7 @@ $operatorIsOnline = !empty($operatorOnline);
                 <button type="submit" class="btn btn-sm btn-outline">Mute</button>
             </div>
         </form>
-        <form class="adm-inline-form" method="post" action="<?= url('/admin/chat/unmute') ?>" style="margin-top:.6rem;">
+        <form class="adm-inline-form ch-mt-6" method="post" action="<?= url('/admin/chat/unmute') ?>" >
             <?= csrf_field() ?>
             <label class="adm-field">
                 <span>Lift a mute</span>
@@ -196,7 +196,7 @@ $operatorIsOnline = !empty($operatorOnline);
         </form>
 
         <?php if (!empty($liveChatMutes)): ?>
-            <div class="users-table-wrap" style="margin-top:.9rem;">
+            <div class="users-table-wrap ch-mt-9" >
                 <table>
                     <thead>
                         <tr><th class="u-left">Email</th><th class="u-left">Muted until (site time)</th></tr>
@@ -281,7 +281,7 @@ $operatorIsOnline = !empty($operatorOnline);
                     <?php foreach ($broadcasts as $b): ?>
                         <tr>
                             <td>#<?= (int) $b['id'] ?></td>
-                            <td style="max-width:320px;"><?= e(mb_strimwidth((string) $b['message'], 0, 90, '…')) ?></td>
+                            <td class="ch-maxw-320"><?= e(mb_strimwidth((string) $b['message'], 0, 90, '…')) ?></td>
                             <td><span class="pill <?= $b['status'] === 'sent' ? '' : ($b['status'] === 'partial' ? 'pill-warn' : ($b['status'] === 'cancelled' ? 'pill-muted' : 'pill-info')) ?>"><?= e((string) $b['status']) ?></span></td>
                             <td class="muted"><?= !empty($b['scheduled_at']) ? e(tzdate('M j, Y H:i', (string) $b['scheduled_at'])) : '&mdash;' ?></td>
                             <td class="muted"><?= !empty($b['sent_at']) ? e(tzdate('M j, Y H:i', (string) $b['sent_at'])) : '&mdash;' ?></td>
@@ -334,7 +334,7 @@ $operatorIsOnline = !empty($operatorOnline);
             </label>
 
             <div id="question-rows" class="question-rows"></div>
-            <div class="adm-field-actions" style="margin-top:.6rem;">
+            <div class="adm-field-actions ch-mt-6" >
                 <button type="button" class="btn btn-sm btn-outline" id="add-question">+ Add question</button>
             </div>
 
@@ -363,7 +363,7 @@ $operatorIsOnline = !empty($operatorOnline);
                     <?php foreach ($questionnaires as $q): ?>
                         <tr>
                             <td>#<?= (int) $q['id'] ?></td>
-                            <td style="max-width:280px;"><?= e(mb_strimwidth((string) $q['title'], 0, 70, '…')) ?></td>
+                            <td class="ch-maxw-280"><?= e(mb_strimwidth((string) $q['title'], 0, 70, '…')) ?></td>
                             <td><span class="pill <?= $q['status'] === 'sent' ? '' : ($q['status'] === 'partial' ? 'pill-warn' : ($q['status'] === 'cancelled' ? 'pill-muted' : 'pill-info')) ?>"><?= e((string) $q['status']) ?></span></td>
                             <td><?= (int) $q['allow_replies'] === 1 ? 'ON' : 'OFF' ?></td>
                             <td><?= (int) $q['notified_count'] ?> / <?= (int) $q['recipients'] ?></td>
@@ -444,7 +444,7 @@ $operatorIsOnline = !empty($operatorOnline);
         </form>
     </div>
 
-    <form class="adm-inline-form" method="get" action="<?= url('/admin/chat') ?>" style="margin-top:1rem;">
+    <form class="adm-inline-form ch-mt-1" method="get" action="<?= url('/admin/chat') ?>" >
         <label class="adm-field">
             <span>Search</span>
             <input type="text" name="q" value="<?= e($filterQ) ?>" placeholder="email or #id">
@@ -473,7 +473,7 @@ $operatorIsOnline = !empty($operatorOnline);
         </div>
     </form>
 
-    <div style="margin-top:1rem;">
+    <div class="ch-mt-1">
         <?php if (empty($conversations)): ?>
             <?= admin_empty('chat', 'No conversations yet', 'A conversation starts the first time a member opens the operator chat app.') ?>
         <?php else: ?>
@@ -503,10 +503,10 @@ $operatorIsOnline = !empty($operatorOnline);
                                         <?php endif; ?>
                                     </div>
                                     <?php if ($preview !== ''): ?>
-                                        <div class="muted" style="font-size:.78rem;margin-top:.15rem;">
-                                            <span style="opacity:.7;"><?= $who ?>:</span> <?= e($preview) ?>
+                                        <div class="muted ch-hint" >
+                                            <span class="ch-dim"><?= $who ?>:</span> <?= e($preview) ?>
                                             <?php if ($unread > 0 && !empty($c['oldest_unread_at'])): ?>
-                                                <span style="opacity:.7;">· since <?= e(tzdate('M j, g:i A', (string) $c['oldest_unread_at'])) ?></span>
+                                                <span class="ch-dim">· since <?= e(tzdate('M j, g:i A', (string) $c['oldest_unread_at'])) ?></span>
                                             <?php endif; ?>
                                         </div>
                                     <?php endif; ?>
@@ -535,7 +535,7 @@ $operatorIsOnline = !empty($operatorOnline);
                 </table>
             </div>
             <?php if ($pages > 1): ?>
-                <div class="adm-field-actions" style="margin-top:.75rem;justify-content:flex-start;">
+                <div class="adm-field-actions ch-mt-75-start" >
                     <?php for ($p = 1; $p <= $pages; $p++): ?>
                         <a class="btn btn-sm <?= $p === $page ? '' : 'btn-outline' ?>" href="<?= e(url('/admin/chat?page=' . $p . ($filterQ !== '' ? '&q=' . rawurlencode($filterQ) : '') . ($filterMode !== '' ? '&mode=' . rawurlencode($filterMode) : '') . ($filterQueue !== '' ? '&queue=' . rawurlencode($filterQueue) : ''))) ?>"><?= $p ?></a>
                     <?php endfor; ?>
@@ -588,13 +588,13 @@ $operatorIsOnline = !empty($operatorOnline);
                     '<option value="rating">Rating</option>' +
                     '<option value="number">Number</option>' +
                 '</select>' +
-                '<label class="muted" style="font-size:.8rem;display:inline-flex;align-items:center;gap:.25rem;"><input type="checkbox" name="q[' + n + '][required]" value="1" checked> required</label>' +
+                '<label class="muted ch-inline-80" ><input type="checkbox" name="q[' + n + '][required]" value="1" checked> required</label>' +
                 '<button type="button" class="btn btn-sm btn-danger" data-remove aria-label="Remove question">&times;</button>' +
             '</div>' +
-            '<input type="text" name="q[' + n + '][options]" placeholder="Options for choice / multi-select, comma-separated (rating defaults 1-5)" style="display:none;">' +
-            '<div style="display:flex;gap:.4rem;align-items:center;">' +
-                '<input type="number" name="q[' + n + '][min]" value="1" min="1" style="display:none;width:5rem;" title="Rating min">' +
-                '<input type="number" name="q[' + n + '][max]" value="5" min="1" style="display:none;width:5rem;" title="Rating max">' +
+            '<input type="text" name="q[' + n + '][options]" placeholder="Options for choice / multi-select, comma-separated (rating defaults 1-5)" class="ch-hidden">' +
+            '<div class="ch-flex-row">' +
+                '<input type="number" name="q[' + n + '][min]" value="1" min="1" class="ch-hidden-w5" title="Rating min">' +
+                '<input type="number" name="q[' + n + '][max]" value="5" min="1" class="ch-hidden-w5" title="Rating max">' +
             '</div>';
         var sel = wrap.querySelector('select');
         var opts = wrap.querySelector('input[name$="[options]"]');
