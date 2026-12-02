@@ -3792,6 +3792,27 @@ th.adm-inline-pending {
    DYNAMIC values use state classes (is-ok / is-err / is-warn / is-idle) or a
    <progress> for the disk bars, never an interpolated style attribute. */
 .admin-theme .adm-kpi-value { font-size: 1.3rem; }
+/* Charts (app/Core/Charts.php) render an <svg> that fills its column and keeps
+   its viewBox ratio. The class lives here because only admin pages render
+   charts; a member chart would need the same rule in the bundle. */
+.admin-theme .adm-chart { display: block; width: 100%; height: auto; }
+/* The impersonation banner (only rendered while impersonating). */
+.admin-theme .adm-impersonate-bar {
+    background: var(--adm-err-deep);
+    color: var(--adm-inverse);
+    padding: .5rem 1rem;
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    justify-content: center;
+    /* --border-radius is the MEMBER theme token and is undefined on admin
+       pages, so the old inline value never rounded anything here. The admin
+       radius actually applies it (the banner is only visible to the operator
+       while impersonating). */
+    border-radius: var(--adm-radius);
+    margin-bottom: var(--spacing-md);
+}
+.admin-theme .adm-impersonate-btn { background: var(--adm-surface); color: var(--adm-err-deep); }
 /* A KPI number is a <b> inside .stat-card, and `.admin-theme .stat-card b`
    (0,2,1) outranks a two-class rule - the number would render at the card's
    25px instead of 1.3rem and shift the text inside the card. */
@@ -3885,3 +3906,71 @@ th.adm-inline-pending {
 .admin-theme .adm-slice-db { --slice-color: #f59e0b; }
 .admin-theme .adm-slice-ai { --slice-color: #22d3ee; }
 .admin-theme .adm-slice-os { --slice-color: #64748b; }
+
+/* ---------- Auto-poster page ---------------------------------------------
+   ../../views/admin/auto_poster.php carried 88 style attributes; they become
+   these classes. The batch that produced them started as an unterminated
+   comment, which silently swallowed every rule below it - a stylesheet can be
+   perfectly brace-balanced and still lose its tail this way. */
+.admin-theme .admin-main .ap-bar { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem; }
+.admin-theme .admin-main .ap-85-m0 { font-size:.85rem;margin:0; }
+.admin-theme .admin-main .ap-grid-2-1 { display:grid;grid-template-columns:2fr 1fr;gap:1rem;margin-top:.75rem; }
+.admin-theme .admin-main .ap-regular { font-weight:400; }
+.admin-theme .admin-main .ap-textarea { width:100%;box-sizing:border-box;font-size:.9rem;padding:.5rem .6rem;border:1px solid var(--adm-border-strong);border-radius:4px;word-wrap:break-word;resize:vertical; }
+.admin-theme .admin-main .ap-hint { font-size:.78rem;margin-top:.3rem; }
+.admin-theme .admin-main .ap-row-wrap { display:flex;flex-wrap:wrap;gap:.75rem;margin-top:.75rem; }
+.admin-theme .admin-main .ap-num-5 { width:5rem;font-size:.85rem;padding:.2rem .3rem;border:1px solid var(--adm-border-strong);border-radius:4px; }
+.admin-theme .admin-main .ap-num-6 { width:6rem;font-size:.85rem;padding:.2rem .3rem;border:1px solid var(--adm-border-strong);border-radius:4px; }
+.admin-theme .admin-main .ap-num-7 { width:7rem;font-size:.85rem;padding:.2rem .3rem;border:1px solid var(--adm-border-strong);border-radius:4px; }
+.admin-theme .admin-main .ap-85-block { font-size:.85rem;display:block; }
+.admin-theme .admin-main .ap-input-85 { width:100%;box-sizing:border-box;font-size:.85rem;padding:.3rem .4rem;border:1px solid var(--adm-border-strong);border-radius:4px; }
+.admin-theme .admin-main .ap-dashed { border:1px dashed var(--adm-border-strong);border-radius:6px;padding:.6rem .75rem; }
+.admin-theme .admin-main .ap-between { display:flex;align-items:center;justify-content:space-between; }
+.admin-theme .admin-main .ap-label { font-size:.78rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em; }
+.admin-theme .admin-main .ap-75-tnum { font-size:.75rem;font-variant-numeric:tabular-nums; }
+.admin-theme .admin-main .ap-preview { font-size:.88rem;color:var(--adm-text-dim);margin:.4rem 0 0;word-wrap:break-word;white-space:pre-wrap; }
+.admin-theme .admin-main .ap-xs-mt-sm { font-size:.75rem;margin-top:.5rem; }
+.admin-theme .admin-main .ap-hint-inline { font-size:.78rem;margin-left:.5rem; }
+.admin-theme .admin-main .ap-inline { display:flex;align-items:center;gap:.5rem; }
+.admin-theme .admin-main .ap-chip-box { display:inline-block;margin:.25rem 0 .75rem;padding:.4rem .6rem;border-radius:6px;font-size:.82rem; }
+.admin-theme .admin-main .ap-mb-md { margin:0 0 .75rem; }
+.admin-theme .admin-main .ap-nowrap { white-space:nowrap; }
+.admin-theme .admin-main .ap-thumb { border-radius:4px;object-fit:cover;background:var(--adm-media-veil);vertical-align:middle;margin-right:2px; }
+.admin-theme .admin-main .ap-400 { max-width:400px;font-size:.85rem;color:var(--adm-text-dim);word-wrap:break-word; }
+.admin-theme .admin-main .ap-input-xs { font-size:.8rem;padding:.15rem .3rem;border:1px solid var(--adm-border-strong);border-radius:4px; }
+.admin-theme .admin-main .ap-xs-mt-01 { font-size:.75rem;margin-top:.1rem; }
+.admin-theme .admin-main .ap-tnum { font-variant-numeric:tabular-nums; }
+.admin-theme .admin-main .ap-hidden { display:none; }
+.admin-theme .admin-main .ap-notice { background:var(--pink-100,#fdf2f8);border:1px solid var(--pink-300,#f9a8d4);border-radius:8px; }
+.admin-theme .admin-main .ap-col { display:flex;flex-direction:column;gap:.5rem; }
+.admin-theme .admin-main .ap-label-block { display:block;margin-bottom:.2rem;font-size:.8rem; }
+.admin-theme .admin-main .ap-input-full { width:100%;box-sizing:border-box;font-size:.85rem;font-family:inherit;padding:.4rem .5rem;border:1px solid var(--adm-border-strong);border-radius:4px; }
+.admin-theme .admin-main .ap-xs-right { font-size:.72rem;text-align:right; }
+.admin-theme .admin-main .ap-inline-wrap { display:flex;align-items:center;gap:.5rem;flex-wrap:wrap; }
+.admin-theme .admin-main .ap-xs { font-size:.72rem; }
+.admin-theme .admin-main .ap-flex-1 { flex:1 }
+.admin-theme .admin-main .ap-340 { max-width:340px;font-size:.85rem; }
+.admin-theme .admin-main .ap-input-full-sm { width:100%;box-sizing:border-box;font-size:.85rem;font-family:inherit;padding:.3rem .4rem;border:1px solid var(--adm-border-strong);border-radius:4px; }
+.admin-theme .admin-main .ap-xs-mt-right { font-size:.72rem;margin-top:.15rem;text-align:right; }
+.admin-theme .admin-main .ap-trunc-320 { max-width:320px;font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.admin-theme .admin-main .ap-bar-mt { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-top:.75rem; }
+.admin-theme .admin-main .ap-tags { display:flex;gap:.35rem;flex-wrap:wrap; }
+.admin-theme .admin-main .ap-field { width:100%;box-sizing:border-box; }
+.admin-theme .admin-main .ap-normal { font-weight:normal;display:flex;align-items:center;gap:.5rem; }
+.admin-theme .admin-main .ap-block-mt { display:block;margin-top:.35rem; }
+.admin-theme .admin-main .ap-hr { border:none;border-top:1px solid var(--adm-border);margin:.75rem 0; }
+.admin-theme .admin-main .ap-85-my { font-size:.85rem;margin:.4rem 0; }
+.admin-theme .admin-main .ap-list { margin:.4rem 0 .75rem;padding-left:1.1rem;font-size:.85rem; }
+.admin-theme .admin-main .ap-mb-sm { margin-bottom:.3rem; }
+.admin-theme .admin-main .ap-display-inline { display:inline; }
+.admin-theme .admin-main .ap-ok-bold { color:var(--adm-ok);font-weight:600; }
+.admin-theme .admin-main .ap-err-bold { color:var(--adm-err);font-weight:600; }
+.admin-theme .admin-main .ap-mt-sm { margin-top:.5rem; }
+.admin-theme .admin-main .ap-block-mb { display:block;margin-bottom:.5rem; }
+.admin-theme .admin-main .ap-mt-md-82 { margin-top:.75rem;font-size:.82rem; }
+.admin-theme .admin-main .ap-80-mt-sm { font-size:.8rem;margin-top:.5rem; }
+.admin-theme .admin-main .ap-footer { margin-top:.75rem;border-top:1px solid var(--adm-border);padding-top:.75rem;font-size:.82rem; }
+.admin-theme .admin-main .ap-inline-wrap-g6 { display:flex;align-items:center;gap:.6rem;flex-wrap:wrap; }
+.admin-theme .admin-main .ap-table-foot { padding:.6rem 1.1rem;text-align:right;border-top:1px solid var(--pink-300); }
+.admin-theme .admin-main .ap-80 { font-size:.8rem; }
+.admin-theme .admin-main .ap-normal-inline { font-weight:normal;display:flex;align-items:center;gap:.5rem; }

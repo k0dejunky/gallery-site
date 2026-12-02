@@ -1482,8 +1482,10 @@ class SmokeChecks
             // 847 -> 804 (Funnel page classes) -> 797 (the gallery card, the
             // largest runtime count) -> 696 (the admin dashboard's 101
             // attributes: layout one-offs became classes, dynamic values became
-            // is-ok/is-err or a <progress>).
-            $limit = 696;
+            // is-ok/is-err or a <progress>) -> 605 (the auto-poster page's 88
+            // attributes, the admin layout's impersonation banner and the four
+            // Charts <svg> blocks).
+            $limit = 605;
             $count = 0;
             $files = array_merge(glob($root . '/views/*.php') ?: [], glob($root . '/views/*/*.php') ?: []);
             foreach ($files as $file) {
@@ -1495,6 +1497,39 @@ class SmokeChecks
             return $count <= $limit
                 ? $ok($count . ' inline style attributes (limit ' . $limit . ')')
                 : $bad('the views carry ' . $count . ' inline style attributes, over the limit of ' . $limit . ' - move them into public/assets/css');
+        });
+
+        $add('smoke.ui.admin_classes_beat_the_form_rule', 'Smoke · UI', 'A generated admin class is scoped strongly enough to beat the console form rule', static function () use ($root, $ok, $bad): array {
+            // The console styles every control through
+            // `.admin-theme input[type="text"] { padding: .4rem .6rem; font-size:
+            // 13px; border-radius: … }` - (0,2,1). An inline style always beat
+            // it; a generated `.admin-theme .ap-thing` (0,2,0) does NOT, so the
+            // control quietly grows and pushes the page down a few pixels (the
+            // auto-poster form moved by exactly 4px this way). Batch-generated
+            // rules are therefore scoped `.admin-theme .admin-main .ap-thing`
+            // (0,3,0). The check slices from the first generated block to the
+            // end of the file, so a new block appended there is covered too -
+            // older hand-written `.admin-theme .ap-*` page rules are above it.
+            $css  = (string) @file_get_contents($root . '/public/assets/css/admin.css');
+            $at   = strpos($css, '/* ---------- Auto-poster page');
+            if ($at === false) {
+                return $bad('the generated admin class block is gone from admin.css - nothing scopes a migrated inline style');
+            }
+            $base = substr_count(substr($css, 0, $at), "\n");
+            $problems = [];
+            foreach (explode("\n", substr($css, $at)) as $i => $line) {
+                // exactly two classes on the selector: .admin-theme .X
+                if (preg_match('/^\.admin-theme\s+\.([a-z0-9-]+)\s*(?:,|\{)/', $line, $m) !== 1) {
+                    continue;
+                }
+                if (preg_match('/\b(?:padding|font-size|border-radius|border|width|height)\s*:/', $line) !== 1) {
+                    continue;
+                }
+                $problems[] = 'line ' . ($base + $i + 1) . ' (.' . $m[1] . ')';
+            }
+            return $problems === []
+                ? $ok('every generated admin rule is scoped .admin-theme .admin-main')
+                : $bad('these generated admin rules would lose to .admin-theme input[type]: ' . implode(', ', array_slice($problems, 0, 6)));
         });
 
         $add('smoke.ui.css_bundle', 'Smoke · UI', 'The member stylesheets are served as one immutable document, in cascade order', static function () use ($root, $read, $ok, $bad): array {

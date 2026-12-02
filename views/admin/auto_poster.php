@@ -25,7 +25,7 @@ $platformPath  = $platform === 'x' ? url('/admin/auto-poster') : url('/admin/aut
 
 <?php // ----- Platform switch: one tab per enabled posting option ----- ?>
 <div class="stats-panel u-mb-1">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;">
+    <div class="ap-bar">
         <h2>Auto Poster</h2>
         <?php // 23 channels wrapped into ragged rows as inline-flex. An auto-fill
               // grid of equal cells keeps them aligned however many exist. ?>
@@ -39,7 +39,7 @@ $platformPath  = $platform === 'x' ? url('/admin/auto-poster') : url('/admin/aut
             <?php endforeach; ?>
         </div>
     </div>
-    <p class="muted" style="font-size:.85rem;margin:0;">
+    <p class="muted ap-85-m0">
         Everything here belongs to <?= e($platformName) ?>: its post template, credentials, recommended posts, the posting queue and the posting log.
         Each tab formats its posts automatically for that channel.
         Schedule times use the site timezone set on Settings.
@@ -60,68 +60,68 @@ $platformPath  = $platform === 'x' ? url('/admin/auto-poster') : url('/admin/aut
 
 <?php // ----- Platform post template ----- ?>
 <div class="stats-panel u-mb-1">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;">
+    <div class="ap-bar">
         <h2><?= e($platformName) ?> post template</h2>
         <span class="muted u-fs-085">The blueprint every <?= e($platformName) ?> post is generated from. Auto-loaded defaults are fine as-is; edit the wording, link and hashtag count &mdash; new posts pick it up immediately.</span>
     </div>
     <form method="post" action="<?= url('/admin/auto-poster/template/save') ?>" data-ap-template>
         <?= csrf_field() ?>
         <input type="hidden" name="platform" value="<?= e($platform) ?>">
-        <div style="display:grid;grid-template-columns:2fr 1fr;gap:1rem;margin-top:.75rem;">
+        <div class="ap-grid-2-1">
             <div>
-                <label for="ap-pattern"><strong>Post pattern</strong> <span class="muted" style="font-weight:400;">(everything outside the tokens is posted verbatim)</span></label>
+                <label for="ap-pattern"><strong>Post pattern</strong> <span class="muted ap-regular">(everything outside the tokens is posted verbatim)</span></label>
                 <textarea name="pattern" id="ap-pattern" rows="4" maxlength="2048"
-                          style="width:100%;box-sizing:border-box;font-size:.9rem;padding:.5rem .6rem;border:1px solid var(--adm-border-strong);border-radius:4px;word-wrap:break-word;resize:vertical;"><?= e((string) $apTemplate['pattern']) ?></textarea>
-                <p class="muted" style="font-size:.78rem;margin-top:.3rem;">
+                          class="ap-textarea"><?= e((string) $apTemplate['pattern']) ?></textarea>
+                <p class="muted ap-hint">
                     Tokens: <code>{title}</code> &middot; <code>{sep}</code> (a &ldquo;&mdash;&rdquo; only when both title and description exist) &middot; <code>{description}</code> &middot; <code>{hashtags}</code>. Put any link/URL you want in the pattern text itself (e.g. <code>amethyst2213.com</code>).
                 </p>
-                <div style="display:flex;flex-wrap:wrap;gap:.75rem;margin-top:.75rem;">
+                <div class="ap-row-wrap">
                     <label class="u-fs-085"><span class="muted">Hashtags per post:</span><br>
-                        <input type="number" name="max_tags" min="0" max="60" value="<?= (int) $apTemplate['max_tags'] ?>" style="width:5rem;font-size:.85rem;padding:.2rem .3rem;border:1px solid var(--adm-border-strong);border-radius:4px;"></label>
+                        <input type="number" name="max_tags" min="0" max="60" value="<?= (int) $apTemplate['max_tags'] ?>" class="ap-num-5"></label>
                     <label class="u-fs-085"><span class="muted">Max characters:</span><br>
-                        <input type="number" name="max_length" min="<?= $apMinLength ?>" max="<?= $apLenCeil ?>" value="<?= (int) $apTemplate['max_length'] ?>" style="width:6rem;font-size:.85rem;padding:.2rem .3rem;border:1px solid var(--adm-border-strong);border-radius:4px;"></label>
+                        <input type="number" name="max_length" min="<?= $apMinLength ?>" max="<?= $apLenCeil ?>" value="<?= (int) $apTemplate['max_length'] ?>" class="ap-num-6"></label>
                     <label class="u-fs-085"><span class="muted">Default schedule (min):</span><br>
-                        <input type="number" name="schedule_minutes" min="1" max="10080" value="<?= (int) $apTemplate['schedule_minutes'] ?>" style="width:7rem;font-size:.85rem;padding:.2rem .3rem;border:1px solid var(--adm-border-strong);border-radius:4px;"></label>
+                        <input type="number" name="schedule_minutes" min="1" max="10080" value="<?= (int) $apTemplate['schedule_minutes'] ?>" class="ap-num-7"></label>
                     <label class="u-fs-085"><span class="muted">Recent window (days):</span><br>
-                        <input type="number" name="recent_days" min="1" max="90" value="<?= (int) $apTemplate['recent_days'] ?>" style="width:6rem;font-size:.85rem;padding:.2rem .3rem;border:1px solid var(--adm-border-strong);border-radius:4px;"></label>
+                        <input type="number" name="recent_days" min="1" max="90" value="<?= (int) $apTemplate['recent_days'] ?>" class="ap-num-6"></label>
                     <?php if ($apMedia): ?>
                     <label class="u-fs-085"><span class="muted">Media per post:</span><br>
-                        <input type="number" name="max_media" min="0" max="<?= $apMediaMax ?>" value="<?= (int) $apTemplate['max_media'] ?>" style="width:5rem;font-size:.85rem;padding:.2rem .3rem;border:1px solid var(--adm-border-strong);border-radius:4px;"></label>
+                        <input type="number" name="max_media" min="0" max="<?= $apMediaMax ?>" value="<?= (int) $apTemplate['max_media'] ?>" class="ap-num-5"></label>
                     <?php endif; ?>
                     <?php if (($apTemplate['video'] ?? 'none') === 'screenshots'): ?>
                     <label class="u-fs-085"><span class="muted">Video screenshots:</span><br>
-                        <input type="number" name="screenshots" min="1" max="4" value="<?= (int) $apTemplate['screenshots'] ?>" style="width:5rem;font-size:.85rem;padding:.2rem .3rem;border:1px solid var(--adm-border-strong);border-radius:4px;"></label>
+                        <input type="number" name="screenshots" min="1" max="4" value="<?= (int) $apTemplate['screenshots'] ?>" class="ap-num-5"></label>
                     <?php endif; ?>
                     <label class="u-fs-085"><span class="muted">Preview blur %:</span><br>
-                        <input type="number" name="blur_percent" min="0" max="100" value="<?= (int) $apTemplate['blur_percent'] ?>" style="width:5rem;font-size:.85rem;padding:.2rem .3rem;border:1px solid var(--adm-border-strong);border-radius:4px;"></label>
+                        <input type="number" name="blur_percent" min="0" max="100" value="<?= (int) $apTemplate['blur_percent'] ?>" class="ap-num-5"></label>
                 </div>
                 <p class="u-mt-075">
-                    <label class="muted" style="font-size:.85rem;display:block;">Banned words <span style="font-weight:400;">(never appear in a post; comma-separated, optional)</span><br>
-                        <input type="text" name="banned_words" value="<?= e(implode(', ', $apTemplate['banned_words'] ?? [])) ?>" placeholder="nipple, nipples" style="width:100%;box-sizing:border-box;font-size:.85rem;padding:.3rem .4rem;border:1px solid var(--adm-border-strong);border-radius:4px;">
+                    <label class="muted ap-85-block">Banned words <span class="ap-regular">(never appear in a post; comma-separated, optional)</span><br>
+                        <input type="text" name="banned_words" value="<?= e(implode(', ', $apTemplate['banned_words'] ?? [])) ?>" placeholder="nipple, nipples" class="ap-input-85">
                     </label>
                 </p>
             </div>
             <div>
-                <div style="border:1px dashed var(--adm-border-strong);border-radius:6px;padding:.6rem .75rem;">
-                    <div style="display:flex;align-items:center;justify-content:space-between;">
-                        <span class="muted" style="font-size:.78rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;">Live preview</span>
-                        <span id="ap-preview-count" class="muted" style="font-size:.75rem;font-variant-numeric:tabular-nums;">0/<?= $apMaxLength ?></span>
+                <div class="ap-dashed">
+                    <div class="ap-between">
+                        <span class="muted ap-label">Live preview</span>
+                        <span id="ap-preview-count" class="muted ap-75-tnum">0/<?= $apMaxLength ?></span>
                     </div>
-                    <p id="ap-preview" style="font-size:.88rem;color:var(--adm-text-dim);margin:.4rem 0 0;word-wrap:break-word;white-space:pre-wrap;">&mdash;</p>
+                    <p id="ap-preview" class="ap-preview">&mdash;</p>
                 </div>
-                <p class="muted" style="font-size:.75rem;margin-top:.5rem;">The exact text is baked at queue time from each gallery&rsquo;s real title, description and categories.</p>
+                <p class="muted ap-xs-mt-sm">The exact text is baked at queue time from each gallery&rsquo;s real title, description and categories.</p>
             </div>
         </div>
         <div class="u-mt-075">
             <button type="submit" class="btn">Save template</button>
-            <?php if (!empty($templatePreview)): ?><span class="muted" style="font-size:.78rem;margin-left:.5rem;">Current saved result: &ldquo;<?= e((string) $templatePreview) ?>&rdquo;</span><?php endif; ?>
+            <?php if (!empty($templatePreview)): ?><span class="muted ap-hint-inline">Current saved result: &ldquo;<?= e((string) $templatePreview) ?>&rdquo;</span><?php endif; ?>
         </div>
     </form>
 </div>
 
 <?php // ----- Recommended posts: generated from recent uploads (per platform) ----- ?>
 <div class="stats-panel u-mb-1">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;">
+    <div class="ap-bar">
         <h2>Recommended posts</h2>
         <span class="muted u-fs-085">One post per <?= e($platformName) ?> gallery with uploads in the last <?= (int) ($apTemplate['recent_days'] ?? 14) ?> days, carrying up to <?= (int) ($apTemplate['max_media'] ?? 0) ?> of its newest media. A gallery already handled here&mdash;queued, posted, or dismissed&mdash;isn&rsquo;t offered again. Ordered by post time, next to process first.</span>
     </div>
@@ -132,12 +132,12 @@ $platformPath  = $platform === 'x' ? url('/admin/auto-poster') : url('/admin/aut
 
 <?php // ----- Pending queue (scoped to this platform) ----- ?>
 <div class="stats-panel u-mb-1">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;">
-        <div style="display:flex;align-items:center;gap:.5rem;">
+    <div class="ap-bar">
+        <div class="ap-inline">
             <h2>Posting queue</h2>
             <button type="button" class="btn btn-sm ap-queue-toggle" data-target="ap-queue-body" aria-expanded="true">Collapse</button>
         </div>
-        <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">
+        <div class="ap-inline-wrap">
             <span class="muted u-fs-085">
                 <?= number_format((int) $queueCounts['queued']) ?> queued &middot;
                 <?= number_format((int) $queueCounts['posted']) ?> posted &middot;
@@ -156,11 +156,11 @@ $platformPath  = $platform === 'x' ? url('/admin/auto-poster') : url('/admin/aut
     </div>
     <?php $apPause = is_array($config['platform_pauses'] ?? null) ? ($config['platform_pauses'][$platform] ?? null) : null; ?>
     <?php if (is_array($apPause)): ?>
-        <p class="ap-pill-failed" style="display:inline-block;margin:.25rem 0 .75rem;padding:.4rem .6rem;border-radius:6px;font-size:.82rem;">
+        <p class="ap-pill-failed ap-chip-box">
             Auto-paused after <?= (int) ($apPause['streak'] ?? 0) ?> consecutive failures<?= !empty($apPause['reason']) ? ' — ' . e((string) $apPause['reason']) : '' ?>.
             Fix the connection, then click Resume posting (or Retry a failed post). Saving this channel&rsquo;s credentials also resumes it.
         </p>
-        <form method="post" action="<?= url('/admin/auto-poster/channel/resume') ?>" class="inline" style="margin:0 0 .75rem;">
+        <form method="post" action="<?= url('/admin/auto-poster/channel/resume') ?>" class="inline ap-mb-md">
             <?= csrf_field() ?>
             <input type="hidden" name="platform" value="<?= e($platform) ?>">
             <button type="submit" class="btn btn-sm">Resume posting</button>
@@ -185,33 +185,33 @@ $platformPath  = $platform === 'x' ? url('/admin/auto-poster') : url('/admin/aut
                     <?php $media = \App\Models\AutoPostQueue::mediaFiles($item); ?>
                     <tr>
                         <td><?= (int) $item['id'] ?></td>
-                        <td style="white-space:nowrap;">
+                        <td class="ap-nowrap">
                             <?php if (!empty($media)): ?>
                                 <?php foreach ($media as $mf): ?>
-                                    <img src="<?= e(file_url((string) $mf['filename'], 'thumb')) ?>" alt="" width="40" height="30" style="border-radius:4px;object-fit:cover;background:var(--adm-media-veil);vertical-align:middle;margin-right:2px;">
+                                    <img src="<?= e(file_url((string) $mf['filename'], 'thumb')) ?>" alt="" width="40" height="30" class="ap-thumb">
                                 <?php endforeach; ?>
                             <?php else: ?>
                                 <span class="muted">no media</span>
                             <?php endif; ?>
                         </td>
-                        <td style="max-width:400px;font-size:.85rem;color:var(--adm-text-dim);word-wrap:break-word;"><?= e((string) $item['text']) ?></td>
+                        <td class="ap-400"><?= e((string) $item['text']) ?></td>
                         <td>
                             <form method="post" action="<?= url('/admin/auto-poster/queue/schedule') ?>" class="inline">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="queue_id" value="<?= (int) $item['id'] ?>">
-                                <input type="datetime-local" name="scheduled_at" value="<?= e(\App\Models\AutoPostQueue::displaySchedule($item['scheduled_at'] ?? null, $platform)) ?>" style="font-size:.8rem;padding:.15rem .3rem;border:1px solid var(--adm-border-strong);border-radius:4px;">
+                                <input type="datetime-local" name="scheduled_at" value="<?= e(\App\Models\AutoPostQueue::displaySchedule($item['scheduled_at'] ?? null, $platform)) ?>" class="ap-input-xs">
                                 <button type="submit" class="btn btn-sm">Set</button>
                             </form>
-                            <div class="muted" style="font-size:.75rem;margin-top:.1rem;">
+                            <div class="muted ap-xs-mt-01">
                                 <?php if (!empty($item['scheduled_at'])): ?>
                                     <?php $apUntil = (int) strtotime($item['scheduled_at'] . ' UTC'); ?>
-                                    <span class="ap-countdown" data-until="<?= $apUntil ?>" data-synced="<?= time() ?>" data-past-label="publishing now on next worker run" style="font-variant-numeric:tabular-nums;">calculating&hellip;</span>
+                                    <span class="ap-countdown ap-tnum" data-until="<?= $apUntil ?>" data-synced="<?= time() ?>" data-past-label="publishing now on next worker run">calculating&hellip;</span>
                                 <?php else: ?>
                                     no schedule
                                 <?php endif; ?>
                             </div>
                         </td>
-                        <td style="text-align:right;white-space:nowrap;">
+                        <td class="adm-cell-right">
                             <button type="button" class="btn btn-sm btn-outline" data-edit-queue="<?= (int) $item['id'] ?>" aria-expanded="false">Edit</button>
                             <form class="inline" method="post" action="<?= url('/admin/auto-poster/queue/post') ?>" data-confirm="Post this now to <?= e($platformName) ?>?">
                                 <?= csrf_field() ?>
@@ -227,23 +227,23 @@ $platformPath  = $platform === 'x' ? url('/admin/auto-poster') : url('/admin/aut
                         </td>
                     </tr>
                     <?php // Inline editor for a queued post: change the text and/or schedule. ?>
-                    <tr class="ap-queue-edit-row" id="ap-queue-edit-<?= (int) $item['id'] ?>" style="display:none;">
-                        <td colspan="5" style="background:var(--pink-100,#fdf2f8);border:1px solid var(--pink-300,#f9a8d4);border-radius:8px;">
-                            <form method="post" action="<?= url('/admin/auto-poster/queue/edit') ?>" style="display:flex;flex-direction:column;gap:.5rem;">
+                    <tr class="ap-queue-edit-row ap-hidden" id="ap-queue-edit-<?= (int) $item['id'] ?>">
+                        <td colspan="5" class="ap-notice">
+                            <form method="post" action="<?= url('/admin/auto-poster/queue/edit') ?>" class="ap-col">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="queue_id" value="<?= (int) $item['id'] ?>">
                                 <div>
-                                    <label class="muted" style="display:block;margin-bottom:.2rem;font-size:.8rem;">Post text</label>
+                                    <label class="muted ap-label-block">Post text</label>
                                     <textarea name="text" rows="3" maxlength="<?= $apMaxLength ?>" data-char-count data-char-count-id="qedit-<?= (int) $item['id'] ?>"
-                                              style="width:100%;box-sizing:border-box;font-size:.85rem;font-family:inherit;padding:.4rem .5rem;border:1px solid var(--adm-border-strong);border-radius:4px;"
+                                              class="ap-input-full"
                                               aria-label="Editable text for queued post #<?= (int) $item['id'] ?>"><?= e((string) $item['text']) ?></textarea>
-                                <div class="muted" style="font-size:.72rem;text-align:right;"><span data-char-count-out="qedit-<?= (int) $item['id'] ?>">0</span>/<?= $apMaxLength ?></div>
+                                <div class="muted ap-xs-right"><span data-char-count-out="qedit-<?= (int) $item['id'] ?>">0</span>/<?= $apMaxLength ?></div>
                                 </div>
-                                <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;">
+                                <div class="ap-inline-wrap">
                                     <label class="muted u-fs-08">Schedule:</label>
-                                    <input type="datetime-local" name="scheduled_at" value="<?= e(\App\Models\AutoPostQueue::displaySchedule($item['scheduled_at'] ?? null, $platform)) ?>" style="font-size:.8rem;padding:.15rem .3rem;border:1px solid var(--adm-border-strong);border-radius:4px;">
-                                    <span class="muted" style="font-size:.72rem;">leave blank to clear the schedule (publish on next worker run)</span>
-                                    <span style="flex:1"></span>
+                                    <input type="datetime-local" name="scheduled_at" value="<?= e(\App\Models\AutoPostQueue::displaySchedule($item['scheduled_at'] ?? null, $platform)) ?>" class="ap-input-xs">
+                                    <span class="muted ap-xs">leave blank to clear the schedule (publish on next worker run)</span>
+                                    <span class="ap-flex-1"></span>
                                     <button type="submit" class="btn btn-sm">Save changes</button>
                                     <button type="button" class="btn btn-sm btn-outline" data-cancel-edit="<?= (int) $item['id'] ?>">Cancel</button>
                                 </div>
@@ -259,7 +259,7 @@ $platformPath  = $platform === 'x' ? url('/admin/auto-poster') : url('/admin/aut
 
 <?php // ----- Recent posts (scoped to this platform): repost or reschedule ----- ?>
 <div class="stats-panel u-mb-1">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;">
+    <div class="ap-bar">
         <h2>Recent <?= e($platformName) ?> posts</h2>
         <span class="muted u-fs-085">Re-publish a past <?= e($platformName) ?> post now, or schedule it to go out again later.</span>
     </div>
@@ -291,14 +291,14 @@ $platformPath  = $platform === 'x' ? url('/admin/auto-poster') : url('/admin/aut
                         <td class="muted u-fs-08"><?= e((string) $rp['gallery_title']) ?></td>
                         <?php if ($rpEditable): ?>
                             <?php // Failed posts: editable text so the wording can be fixed, then reposted/scheduled. ?>
-                            <td style="max-width:340px;font-size:.85rem;" class="rp-edit">
+                            <td class="rp-edit ap-340">
                                 <textarea name="text" form="ap-edit-<?= (int) $rp['id'] ?>" maxlength="<?= $rpMax ?>" rows="2" data-char-count data-char-count-id="rp-<?= (int) $rp['id'] ?>"
-                                          style="width:100%;box-sizing:border-box;font-size:.85rem;font-family:inherit;padding:.3rem .4rem;border:1px solid var(--adm-border-strong);border-radius:4px;"
+                                          class="ap-input-full-sm"
                                           aria-label="Editable text for post #<?= (int) $rp['id'] ?>"><?= e((string) $rp['text']) ?></textarea>
-                                <div class="muted" style="font-size:.72rem;margin-top:.15rem;text-align:right;"><span data-char-count-out="rp-<?= (int) $rp['id'] ?>">0</span>/<?= $rpMax ?> &middot; Edit the wording, then click Repost now or Reschedule.</div>
+                                <div class="muted ap-xs-mt-right"><span data-char-count-out="rp-<?= (int) $rp['id'] ?>">0</span>/<?= $rpMax ?> &middot; Edit the wording, then click Repost now or Reschedule.</div>
                             </td>
                         <?php else: ?>
-                            <td style="max-width:320px;font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="<?= e((string) $rp['text']) ?>">
+                            <td class="ap-trunc-320" title="<?= e((string) $rp['text']) ?>">
                                 <?php if ($rpStatus === 'posted' && !empty($rp['post_url'])): ?>
                                     <a href="<?= e((string) $rp['post_url']) ?>" target="_blank" rel="noopener" class="ap-link"><?= e((string) $rp['text']) ?></a>
                                 <?php else: ?>
@@ -350,9 +350,9 @@ $platformPath  = $platform === 'x' ? url('/admin/auto-poster') : url('/admin/aut
         </div>
         <?php // Pagination for the recent-posts list (25 per page). ?>
         <?php if (($recentPages ?? 1) > 1): ?>
-            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-top:.75rem;">
+            <div class="ap-bar-mt">
                 <span class="muted u-fs-08">Page <?= (int) ($recentPage ?? 1) ?> of <?= (int) $recentPages ?> &middot; <?= number_format((int) ($recentTotal ?? 0)) ?> recorded post<?= ((int) ($recentTotal ?? 0)) === 1 ? '' : 's' ?></span>
-                <span style="display:flex;gap:.35rem;flex-wrap:wrap;">
+                <span class="ap-tags">
                     <?php
                     $recentBase = $platformPath;
                     $recentCur  = (int) ($recentPage ?? 1);
@@ -397,14 +397,14 @@ $platformPath  = $platform === 'x' ? url('/admin/auto-poster') : url('/admin/aut
                 <p>
                     <label for="apf-<?= e($fName) ?>"><?= e($fLabel) ?></label><br>
                     <?php if ($fType === 'textarea'): ?>
-                        <textarea name="<?= e($fName) ?>" id="apf-<?= e($fName) ?>" rows="3" placeholder="<?= e((string) $fPlaceholder) ?>" style="width:100%;box-sizing:border-box;"><?= e($fValue) ?></textarea>
+                        <textarea name="<?= e($fName) ?>" id="apf-<?= e($fName) ?>" rows="3" placeholder="<?= e((string) $fPlaceholder) ?>" class="ap-field"><?= e($fValue) ?></textarea>
                     <?php elseif ($fType === 'checkbox'): ?>
-                        <label style="font-weight:normal;display:flex;align-items:center;gap:.5rem;">
+                        <label class="ap-normal-inline">
                             <input type="checkbox" name="<?= e($fName) ?>" id="apf-<?= e($fName) ?>" value="1" <?= $fValue === '1' ? 'checked' : '' ?>>
-                            <span style="display:block;margin-top:.35rem;"><?= e((string) $fPlaceholder) ?></span>
+                            <span class="ap-block-mt"><?= e((string) $fPlaceholder) ?></span>
                         </label>
                     <?php else: ?>
-                        <input type="<?= e($fType) ?>" name="<?= e($fName) ?>" id="apf-<?= e($fName) ?>" value="<?= $fType === 'password' ? '' : e($fValue) ?>" placeholder="<?= $fSecret && $fValue !== '' ? 'Leave blank to keep the saved value' : e((string) $fPlaceholder) ?>" style="width:100%;box-sizing:border-box;">
+                        <input type="<?= e($fType) ?>" name="<?= e($fName) ?>" id="apf-<?= e($fName) ?>" value="<?= $fType === 'password' ? '' : e($fValue) ?>" placeholder="<?= $fSecret && $fValue !== '' ? 'Leave blank to keep the saved value' : e((string) $fPlaceholder) ?>" class="ap-field">
                     <?php endif; ?>
                 </p>
             <?php endforeach; ?>
@@ -413,18 +413,18 @@ $platformPath  = $platform === 'x' ? url('/admin/auto-poster') : url('/admin/aut
 
         <?php if ($apInstances): ?>
             <?php // Multi-instance accounts (Mastodon family): per-instance tokens. ?>
-            <hr style="border:none;border-top:1px solid var(--adm-border);margin:.75rem 0;">
-            <p style="font-size:.85rem;margin:.4rem 0;"><strong>Instances</strong> — one bot account + token per instance.</p>
+            <hr class="ap-hr">
+            <p class="ap-85-my"><strong>Instances</strong> — one bot account + token per instance.</p>
             <?php if (!empty($channel['instances']) && is_array($channel['instances'])): ?>
-                <ul style="margin:.4rem 0 .75rem;padding-left:1.1rem;font-size:.85rem;">
+                <ul class="ap-list">
                     <?php foreach ($channel['instances'] as $instHost => $instToken): ?>
-                        <li style="margin-bottom:.3rem;">
+                        <li class="ap-mb-sm">
                             <?= e((string) $instHost) ?>
-                            <form class="inline" method="post" action="<?= url('/admin/auto-poster/channel/instance/remove') ?>" style="display:inline;">
+                            <form class="inline ap-display-inline" method="post" action="<?= url('/admin/auto-poster/channel/instance/remove') ?>">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="platform" value="<?= e($platform) ?>">
                                 <input type="hidden" name="instance_host" value="<?= e((string) $instHost) ?>">
-                                <button type="submit" class="btn btn-sm btn-outline" style="font-size:.72rem;">Remove</button>
+                                <button type="submit" class="btn btn-sm btn-outline ap-xs">Remove</button>
                             </form>
                         </li>
                     <?php endforeach; ?>
@@ -435,8 +435,8 @@ $platformPath  = $platform === 'x' ? url('/admin/auto-poster') : url('/admin/aut
             <form method="post" action="<?= url('/admin/auto-poster/channel/instance') ?>">
                 <?= csrf_field() ?>
                 <input type="hidden" name="platform" value="<?= e($platform) ?>">
-                <p><label class="u-fs-085">Instance host</label><br><input type="text" name="instance_host" placeholder="mastodon.social" style="width:100%;box-sizing:border-box;"></p>
-                <p><label class="u-fs-085">Access token</label><br><input type="password" name="instance_token" style="width:100%;box-sizing:border-box;"></p>
+                <p><label class="u-fs-085">Instance host</label><br><input type="text" name="instance_host" placeholder="mastodon.social" class="ap-field"></p>
+                <p><label class="u-fs-085">Access token</label><br><input type="password" name="instance_token" class="ap-field"></p>
                 <button type="submit" class="btn btn-sm">Add instance</button>
             </form>
         <?php endif; ?>
@@ -444,31 +444,31 @@ $platformPath  = $platform === 'x' ? url('/admin/auto-poster') : url('/admin/aut
         <?php if ($apOAuth): ?>
             <p class="u-mt-075">
                 <?php if (!empty($authHealth) && $authHealth['ok']): ?>
-                    <span style="color:var(--adm-ok);font-weight:600;">&#10003; Authorized — <?= e((string) ($authHealth['note'] ?? 'connected')) ?></span>
+                    <span class="ap-ok-bold">&#10003; Authorized — <?= e((string) ($authHealth['note'] ?? 'connected')) ?></span>
                 <?php elseif (!empty($authHealth)): ?>
-                    <span style="color:var(--adm-err);font-weight:600;">&#9888; Token invalid — <?= e((string) ($authHealth['error'] ?? 'token invalid')) ?></span><br>
-                    <a class="btn" style="margin-top:.5rem;" href="<?= url('/admin/auto-poster/' . $platform . '/authorize') ?>">Re-authorize <?= e($platformName) ?></a>
+                    <span class="ap-err-bold">&#9888; Token invalid — <?= e((string) ($authHealth['error'] ?? 'token invalid')) ?></span><br>
+                    <a class="btn ap-mt-sm" href="<?= url('/admin/auto-poster/' . $platform . '/authorize') ?>">Re-authorize <?= e($platformName) ?></a>
                 <?php elseif (!empty($channel['refresh_token'])): ?>
-                    <span class="muted" style="display:block;margin-bottom:.5rem;">Authorization state unknown — could not verify the token.</span>
+                    <span class="muted ap-block-mb">Authorization state unknown — could not verify the token.</span>
                     <a class="btn" href="<?= url('/admin/auto-poster/' . $platform . '/authorize') ?>">Re-authorize <?= e($platformName) ?></a>
                 <?php else: ?>
-                    <span class="muted" style="display:block;margin-bottom:.5rem;">Not authorized yet. Complete the flow below to enable posting.</span>
+                    <span class="muted ap-block-mb">Not authorized yet. Complete the flow below to enable posting.</span>
                     <a class="btn" href="<?= url('/admin/auto-poster/' . $platform . '/authorize') ?>">Authorize <?= e($platformName) ?></a>
                 <?php endif; ?>
             </p>
         <?php elseif (!empty($authHealth)): ?>
             <p class="u-mt-075">
                 <?php if ($authHealth['ok']): ?>
-                    <span style="color:var(--adm-ok);font-weight:600;">&#10003; Connected — <?= e((string) ($authHealth['note'] ?? 'connected')) ?></span>
+                    <span class="ap-ok-bold">&#10003; Connected — <?= e((string) ($authHealth['note'] ?? 'connected')) ?></span>
                 <?php else: ?>
-                    <span style="color:var(--adm-err);font-weight:600;">&#9888; <?= e((string) ($authHealth['error'] ?? 'token invalid')) ?></span>
+                    <span class="ap-err-bold">&#9888; <?= e((string) ($authHealth['error'] ?? 'token invalid')) ?></span>
                 <?php endif; ?>
             </p>
         <?php else: ?>
-            <p class="muted" style="margin-top:.75rem;font-size:.82rem;">Not authorized yet. Save the credentials above to connect this channel.</p>
+            <p class="muted ap-mt-md-82">Not authorized yet. Save the credentials above to connect this channel.</p>
         <?php endif; ?>
 
-        <p class="muted" style="font-size:.8rem;margin-top:.5rem;">
+        <p class="muted ap-80-mt-sm">
             <strong>Setup:</strong> <?= e((string) ($platformMeta['requires'] ?? '')) ?>
         </p>
         <?php if (strtolower((string) $platform) === 'reddit'): ?>
@@ -483,11 +483,11 @@ $platformPath  = $platform === 'x' ? url('/admin/auto-poster') : url('/admin/aut
             $sessionAge  = $sessionOk ? (int) ((time() - (int) filemtime($sessionFile)) / 86400) : null;
             $btOn        = ($channel['browser_enabled'] ?? '') === '1';
             ?>
-            <p style="margin-top:.75rem;border-top:1px solid var(--adm-border);padding-top:.75rem;font-size:.82rem;">
+            <p class="ap-footer">
                 <strong>Browser worker (share-button method):</strong><br>
-                node: <?= $nodeOk ? e(trim($nodeVer)) : '<span style="color:var(--adm-err);">missing</span>' ?> &middot;
-                playwright: <?= $playwrightOk ? 'installed' : '<span style="color:var(--adm-err);">not installed</span>' ?> &middot;
-                session: <?= $sessionOk ? ('saved ' . (int) $sessionAge . ' day(s) ago') : '<span style="color:var(--adm-err);">none yet</span>' ?> &middot;
+                node: <?= $nodeOk ? e(trim($nodeVer)) : '<span class="is-err">missing</span>' ?> &middot;
+                playwright: <?= $playwrightOk ? 'installed' : '<span class="is-err">not installed</span>' ?> &middot;
+                session: <?= $sessionOk ? ('saved ' . (int) $sessionAge . ' day(s) ago') : '<span class="is-err">none yet</span>' ?> &middot;
                 enabled: <?= $btOn ? 'yes' : 'no' ?>
                 <?php if (!$btOn || !$sessionOk || !$playwrightOk): ?>
                     <br><span class="muted">On the home-worker machine (a residential IP, not this cloud server) run
@@ -510,26 +510,26 @@ $platformPath  = $platform === 'x' ? url('/admin/auto-poster') : url('/admin/aut
             <?php if ($apIsTitleBody): ?>
                 <p>
                     <label for="ap-post-title">Title</label><br>
-                    <input type="text" name="title" id="ap-post-title" maxlength="300" style="width:100%;box-sizing:border-box;">
+                    <input type="text" name="title" id="ap-post-title" maxlength="300" class="ap-field">
                 </p>
             <?php endif; ?>
             <p>
                 <label for="ap-post-text">Text</label><br>
-                <textarea name="text" id="ap-post-text" rows="5" maxlength="<?= $apMaxLength ?>" data-char-count data-char-count-id="compose" placeholder="Post content (max <?= $apMaxLength ?> characters)..." style="width:100%;box-sizing:border-box;"></textarea>
-                <span class="muted" style="font-size:0.8rem;"><span data-char-count-out="compose">0</span>/<?= $apMaxLength ?></span>
+                <textarea name="text" id="ap-post-text" rows="5" maxlength="<?= $apMaxLength ?>" data-char-count data-char-count-id="compose" placeholder="Post content (max <?= $apMaxLength ?> characters)..." class="ap-field"></textarea>
+                <span class="muted ap-80"><span data-char-count-out="compose">0</span>/<?= $apMaxLength ?></span>
             </p>
             <?php if ($apMedia): ?>
             <p>
                 <label for="ap-post-media">Images / video (optional)</label><br>
-                <input type="file" name="media[]" id="ap-post-media" accept="image/*,video/*" multiple style="width:100%;box-sizing:border-box;">
-                <span class="muted" style="font-size:0.8rem;">Up to <?= $apMediaMax ?> media items.</span>
+                <input type="file" name="media[]" id="ap-post-media" accept="image/*,video/*" multiple class="ap-field">
+                <span class="muted ap-80">Up to <?= $apMediaMax ?> media items.</span>
             </p>
             <?php endif; ?>
             <?php foreach ($apTargetNames as $tField): ?>
                 <?php $tLabel = ucwords(str_replace('_', ' ', $tField)); ?>
                 <p>
                     <label for="ap-post-<?= e($tField) ?>"><?= e($tLabel) ?> <span class="muted">(optional — defaults to the saved value)</span></label><br>
-                    <input type="text" name="<?= e($tField) ?>" id="ap-post-<?= e($tField) ?>" value="<?= e((string) ($channel[$tField] ?? '')) ?>" style="width:100%;box-sizing:border-box;">
+                    <input type="text" name="<?= e($tField) ?>" id="ap-post-<?= e($tField) ?>" value="<?= e((string) ($channel[$tField] ?? '')) ?>" class="ap-field">
                 </p>
             <?php endforeach; ?>
             <?php if ($apSensitive === 'boolean'): ?>
@@ -546,7 +546,7 @@ $platformPath  = $platform === 'x' ? url('/admin/auto-poster') : url('/admin/aut
 <div class="stats-panel ap-log">
     <details class="ap-log-card" open>
         <summary class="ap-log-head">
-            <div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;">
+            <div class="ap-inline-wrap-g6">
                 <h2><?= e($platformName) ?> posting log</h2>
                 <?php $logCount  = count($log); ?>
                 <?php $logOk     = count(array_filter($log, fn($l) => ($l['status'] ?? '') === 'success')); ?>
@@ -602,7 +602,7 @@ $platformPath  = $platform === 'x' ? url('/admin/auto-poster') : url('/admin/aut
                 </table>
             </div>
         <?php endif; ?>
-            <div style="padding:.6rem 1.1rem;text-align:right;border-top:1px solid var(--pink-300);">
+            <div class="ap-table-foot">
                 <form method="post" action="<?= url('/admin/auto-poster/clear-log') ?>" data-confirm="Clear the <?= e($platformName) ?> posting log?">
                     <?= csrf_field() ?>
                     <input type="hidden" name="platform" value="<?= e($platform) ?>">
