@@ -1496,8 +1496,9 @@ class SmokeChecks
             // class chosen in PHP now) -> 430 (the purchase ledger's 23; two
             // table cells keep text-align inline - see the td:last-child note)
             // -> 411 (web analytics' 20, one <td> kept inline for the same
-            // reason).
-            $limit = 411;
+            // reason) -> 377 (the emailer's 18 and the user detail page's 18;
+            // two more <td>s keep text-align inline).
+            $limit = 377;
             $count = 0;
             $files = array_merge(glob($root . '/views/*.php') ?: [], glob($root . '/views/*/*.php') ?: []);
             foreach ($files as $file) {

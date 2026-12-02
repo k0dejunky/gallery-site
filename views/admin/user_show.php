@@ -99,7 +99,7 @@
                 <a class="btn btn-sm" href="<?= url('/admin/users/' . (int) $user['id'] . '/permissions') ?>">Access overrides</a>
             <?php endif; ?>
         </div>
-        <div class="ud-actions" style="margin:.5rem 0 0;">
+        <div class="ud-actions us-mt" >
             <form method="post" action="<?= url('/admin/users/' . (int) $user['id'] . '/reset-password') ?>"
                   data-confirm="Generate a new temporary password?">
                 <?= csrf_field() ?><button class="btn btn-sm" type="submit">Reset password</button>
@@ -112,9 +112,9 @@
     </div>
     <div class="ud-card">
         <h3>Flag</h3>
-        <form method="post" action="<?= url('/admin/users/' . (int) $user['id'] . '/flag') ?>" style="display:flex;gap:.4rem;flex-wrap:wrap;">
+        <form method="post" action="<?= url('/admin/users/' . (int) $user['id'] . '/flag') ?>" class="us-chips">
             <?= csrf_field() ?>
-            <select name="flag" style="flex:1;min-width:8rem;">
+            <select name="flag" class="us-flex">
                 <?php foreach (['', 'chargeback', 'vip', 'watch', 'abuser', 'comped'] as $opt): ?>
                     <option value="<?= e($opt) ?>"<?= ($user['flag'] ?? '') === $opt ? ' selected' : '' ?>>
                         <?= $opt === '' ? 'no flag' : e($opt) ?>
@@ -126,13 +126,13 @@
             </select>
             <button class="btn btn-sm" type="submit">Set</button>
         </form>
-        <p class="muted" style="margin:.5rem 0 0;font-size:.8rem;">Flagged accounts are filterable in the users list.</p>
+        <p class="muted us-mt-80" >Flagged accounts are filterable in the users list.</p>
     </div>
 </div>
 
 <details open>
-    <summary class="section-title" style="cursor:pointer;list-style:none;">
-        <span style="display:flex;align-items:center;gap:.5rem;">
+    <summary class="section-title us-summary" >
+        <span class="us-row">
             Memberships
             <small class="muted">(<?= count($subscriptions) ?>)</small>
         </span>
@@ -163,13 +163,13 @@
 </details>
 
 <details>
-    <summary class="section-title" style="cursor:pointer;list-style:none;">
-        <span style="display:flex;align-items:center;gap:.5rem;">
+    <summary class="section-title us-summary" >
+        <span class="us-row">
             Recent failed sign-ins
             <small class="muted">(<?= count($logins) ?>)</small>
         </span>
     </summary>
-    <p class="muted" style="margin:.25rem 0 .5rem;font-size:.8rem;">Only failed attempts are recorded here; a successful sign-in clears that email+IP history. The last successful sign-in is on the <b>Last login</b> row above.</p>
+    <p class="muted us-my-80" >Only failed attempts are recorded here; a successful sign-in clears that email+IP history. The last successful sign-in is on the <b>Last login</b> row above.</p>
     <div class="users-table-wrap"><table class="users-table">
         <thead><tr><th>When</th><th>IP</th></tr></thead>
         <tbody>
@@ -185,8 +185,8 @@
 </details>
 
 <details>
-    <summary class="section-title" style="cursor:pointer;list-style:none;">
-        <span style="display:flex;align-items:center;gap:.5rem;">
+    <summary class="section-title us-summary" >
+        <span class="us-row">
             Audit trail
             <small class="muted">(<?= count($activity) ?>)</small>
         </span>
@@ -215,16 +215,16 @@
 </details>
 
 <details open>
-    <summary class="section-title" style="cursor:pointer;list-style:none;">
-        <span style="display:flex;align-items:center;gap:.5rem;">
+    <summary class="section-title us-summary" >
+        <span class="us-row">
             Internal notes
             <small class="muted">(<?= count($notes) ?>)</small>
         </span>
     </summary>
-    <div class="users-table-wrap" style="max-width:720px;">
-        <form method="post" action="<?= url('/admin/users/' . (int) $user['id'] . '/notes') ?>" style="display:flex;gap:.5rem;margin-bottom:.75rem;">
+    <div class="users-table-wrap us-maxw" >
+        <form method="post" action="<?= url('/admin/users/' . (int) $user['id'] . '/notes') ?>" class="us-actions">
             <?= csrf_field() ?>
-            <textarea name="body" rows="2" required placeholder="Add an internal note (never shown to the member)…" style="flex:1;"></textarea>
+            <textarea name="body" rows="2" required placeholder="Add an internal note (never shown to the member)…" class="us-flex-1"></textarea>
             <button class="btn btn-sm" type="submit">Add note</button>
         </form>
         <table class="users-table">
@@ -232,9 +232,9 @@
         <tbody>
         <?php foreach ($notes as $note): ?>
             <tr>
-                <td class="user-date" style="white-space:nowrap;"><?= e(tzdate('Y-m-d H:i', $note['created_at'])) ?></td>
+                <td class="user-date us-nowrap" ><?= e(tzdate('Y-m-d H:i', $note['created_at'])) ?></td>
                 <td><?= e((string) ($note['author'] ?? 'system')) ?></td>
-                <td style="white-space:pre-wrap;"><?= e((string) $note['body']) ?></td>
+                <td class="us-pre"><?= e((string) $note['body']) ?></td>
             </tr>
         <?php endforeach; ?>
         <?php if (!$notes): ?><tr><td colspan="3" class="muted">No notes yet.</td></tr><?php endif; ?>

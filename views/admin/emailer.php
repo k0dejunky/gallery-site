@@ -53,7 +53,7 @@ $cap          = (int) ($config['notification_daily_cap'] ?? 1);
 <div class="stats-grid u-mb-1">
     <div class="stats-panel">
         <h2>What this sends</h2>
-        <p class="muted" style="margin:.25rem 0;">
+        <p class="muted eml-my" >
             There is no digest any more. The scheduled newsletter — every member, every day, a grid of the newest uploads —
             was removed. What is left is exactly these, and nothing else:
         </p>
@@ -64,8 +64,8 @@ $cap          = (int) ($config['notification_daily_cap'] ?? 1);
             <tbody>
                 <?php foreach ($mailTypes as $type): ?>
                     <tr>
-                        <td style="padding:.35rem .5rem;"><strong><?= e($type['label']) ?></strong></td>
-                        <td style="padding:.35rem .5rem;" class="muted"><?= $type['detail'] ?></td>
+                        <td class="eml-cell"><strong><?= e($type['label']) ?></strong></td>
+                        <td  class="muted eml-cell"><?= $type['detail'] ?></td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>
@@ -73,18 +73,18 @@ $cap          = (int) ($config['notification_daily_cap'] ?? 1);
     </div>
     <div class="stats-panel">
         <h2>Queue</h2>
-        <p class="muted" style="margin:.25rem 0;">
+        <p class="muted eml-my" >
             <strong><?= number_format((int) $queueCounts['queued']) ?></strong> queued &middot;
             <?= number_format((int) $queueCounts['sent']) ?> sent &middot;
             <?= number_format((int) $queueCounts['failed']) ?> failed<?php if ((int) ($queueCounts['skipped'] ?? 0) > 0): ?> &middot;
             <?= number_format((int) $queueCounts['skipped']) ?> skipped (hard bounce)<?php endif; ?>
         </p>
-        <p class="muted" style="margin:.4rem 0;">Delivered by the cron worker every 5 minutes, with retry backoff on a transient SMTP failure.</p>
-        <h3 style="margin:.75rem 0 .25rem;">By type</h3>
+        <p class="muted eml-my-4" >Delivered by the cron worker every 5 minutes, with retry backoff on a transient SMTP failure.</p>
+        <h3 class="eml-mt">By type</h3>
         <?php if (empty($kindCounts)): ?>
             <?= admin_empty('mail', 'Nothing queued yet', 'Use a test send below to verify the pipeline.') ?>
         <?php else: ?>
-            <ul style="margin:0;padding-left:1.1rem;">
+            <ul class="eml-list">
                 <?php foreach ($kindCounts as $kind => $count): ?>
                     <li class="muted"><?= e($kindLabels[$kind] ?? $kind) ?>: <strong><?= number_format((int) $count) ?></strong></li>
                 <?php endforeach; ?>
@@ -126,7 +126,7 @@ $cap          = (int) ($config['notification_daily_cap'] ?? 1);
 
         <p>
             <label for="notification_daily_cap">Broadcast emails per member per day</label><br>
-            <input type="number" name="notification_daily_cap" id="notification_daily_cap" min="0" max="10" value="<?= $cap ?>" style="width:120px;">
+            <input type="number" name="notification_daily_cap" id="notification_daily_cap" min="0" max="10" value="<?= $cap ?>" class="eml-w-120">
         </p>
         <p class="muted u-fs-08">
             Applies to the gallery and live emails separately. At <code>1</code> a member gets one email the day a gallery is
@@ -187,7 +187,7 @@ $filterKind   = $filterKind ?? '';
 $queueBase    = url('/admin/emailer');
 ?>
 <div class="stats-panel">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;">
+    <div class="eml-bar">
         <h2 class="u-m0">Recent emails</h2>
         <div class="adm-list-head-aside">
             <span class="muted u-fs-085">Failed rows can be retried.</span>
@@ -258,19 +258,19 @@ $queueBase    = url('/admin/emailer');
                     <tr>
                         <td><?= (int) $row['id'] ?></td>
                         <td><?= e($kindLabels[(string) $row['kind']] ?? (string) $row['kind']) ?></td>
-                        <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><?= e((string) $row['email']) ?></td>
-                        <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><?= e((string) $row['subject']) ?></td>
+                        <td class="eml-trunc-180"><?= e((string) $row['email']) ?></td>
+                        <td class="eml-trunc-220"><?= e((string) $row['subject']) ?></td>
                         <td>
                             <?php if ($row['status'] === 'sent'): ?>
-                                <span style="color:var(--adm-ok);font-weight:600;">sent</span>
+                                <span class="eml-ok">sent</span>
                             <?php elseif ($row['status'] === 'failed'): ?>
-                                <span style="color:var(--adm-err);font-weight:600;">failed</span>
+                                <span class="eml-err">failed</span>
                             <?php else: ?>
-                                <span style="color:var(--adm-warn);font-weight:600;">queued</span>
+                                <span class="eml-warn">queued</span>
                             <?php endif; ?>
                         </td>
                         <td><?= (int) $row['attempts'] ?></td>
-                        <td style="max-width:200px;font-size:.8rem;">
+                        <td class="eml-maxw-200">
                             <?php if (!empty($row['error'])): ?>
                                 <span class="muted"><?= e((string) $row['error']) ?></span>
                             <?php else: ?>
@@ -295,7 +295,7 @@ $queueBase    = url('/admin/emailer');
 
 <?php // ----- Suppressed addresses ----- ?>
 <div class="stats-panel" id="suppressions">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;">
+    <div class="eml-bar">
         <h2 class="u-m0">Suppressed addresses (<?= number_format((int) ($suppressionCount ?? 0)) ?>)</h2>
         <span class="muted u-fs-085">A permanent bounce (5.x.x) is not retried. Releasing an address lets it receive mail again.</span>
     </div>
