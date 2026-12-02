@@ -4117,3 +4117,17 @@ th.adm-inline-pending {
 .admin-theme .admin-main .ep-cell-nowrap { padding:.4rem .5rem;white-space:nowrap; }
 .admin-theme .admin-main .ep-w-auto { width:auto; }
 .admin-theme .admin-main .ep-w-9 { width:9rem; }
+
+/* ---------- Web analytics -----------------------------------------------
+   views/admin/web-stats.php carried 20 style attributes; they become these classes. */
+.admin-theme .admin-main .ws-hint { font-weight:400;font-size:.78rem; }
+.admin-theme .admin-main .ws-dim { display:block;opacity:.7; }
+.admin-theme .admin-main .ws-hint-mt { font-size:.78rem;margin:.35rem 0 0; }
+.admin-theme .admin-main .ws-mb-lg { margin-bottom:1.5rem; }
+.admin-theme .admin-main .ws-block-75 { display:block;font-size:.75rem; }
+.admin-theme .admin-main .ws-my { margin:1rem 0; }
+.admin-theme .admin-main .ws-inline { display:flex;align-items:center;gap:.35rem; }
+.admin-theme .admin-main .ws-mt-xs { margin:.25rem 0 0; }
+.admin-theme .admin-main .ws-note { margin:0 0 1rem;font-size:.8rem; }
+.admin-theme .admin-main .ws-right-w5 { text-align:right;width:5rem; }
+.admin-theme .admin-main .ws-filters { display:flex;gap:.75rem;align-items:end;flex-wrap:wrap;margin:.5rem 0 1rem; }

@@ -1494,8 +1494,10 @@ class SmokeChecks
             // the member radius token, which an admin class must not carry)
             // -> 451 (the chat admin page's 23; its online/away colour is a
             // class chosen in PHP now) -> 430 (the purchase ledger's 23; two
-            // table cells keep text-align inline - see the td:last-child note).
-            $limit = 430;
+            // table cells keep text-align inline - see the td:last-child note)
+            // -> 411 (web analytics' 20, one <td> kept inline for the same
+            // reason).
+            $limit = 411;
             $count = 0;
             $files = array_merge(glob($root . '/views/*.php') ?: [], glob($root . '/views/*/*.php') ?: []);
             foreach ($files as $file) {

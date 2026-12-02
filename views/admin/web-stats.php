@@ -63,7 +63,7 @@ $humanShare    = $trafficRows > 0
 ?>
 
 <?php if (!$hasData): ?>
-    <div class="flash error" style="margin:1rem 0;">
+    <div class="flash error ws-my" >
         <strong>No analytics yet.</strong>
         The access log has not been aggregated. Use <em>Re-parse logs</em> below
         (or wait for the hourly job) to build the first days of history.
@@ -79,7 +79,7 @@ $humanShare    = $trafficRows > 0
         <?php endforeach; ?>
     </select>
 
-    <label style="display:flex;align-items:center;gap:.35rem;">
+    <label class="ws-inline">
         <input type="checkbox" name="bots" value="1"<?= $includeBots ? ' checked' : '' ?> data-autosubmit>
         Include robots
     </label>
@@ -90,7 +90,7 @@ $humanShare    = $trafficRows > 0
 </form>
 
 <?php if ($includeBots): ?>
-    <p class="muted" style="margin:.25rem 0 0;">
+    <p class="muted ws-mt-xs" >
         Robots are included: every number below counts crawlers as visitors.
     </p>
 <?php endif; ?>
@@ -104,17 +104,17 @@ $humanShare    = $trafficRows > 0
             <b><?= e($formatValue($card)) ?></b>
             <?= $change($card['change']) ?>
             <?php if (isset($card['share']) && $card['share'] > 0): ?>
-                <small style="display:block;opacity:.7;"><?= e(rtrim(rtrim(number_format((float) $card['share'], 1), '0'), '.')) ?>% of hits</small>
+                <small class="ws-dim"><?= e(rtrim(rtrim(number_format((float) $card['share'], 1), '0'), '.')) ?>% of hits</small>
             <?php endif; ?>
             <?php if ($key === 'bytes' && !$includeBots): ?>
-                <small style="display:block;opacity:.7;">includes robots</small>
+                <small class="ws-dim">includes robots</small>
             <?php endif; ?>
         </div>
     <?php endforeach; ?>
 </div>
 
 <?php if (!$isAllTime): ?>
-    <p class="muted" style="margin:0 0 1rem;font-size:.8rem;">
+    <p class="muted ws-note" >
         Changes compare against the <?= (int) (count($series)) ?> day(s) before this range.
     </p>
 <?php endif; ?>
@@ -131,7 +131,7 @@ $humanShare    = $trafficRows > 0
             '#7c3aed',
             '%s hits'
         ) ?>
-        <p class="muted" style="font-size:.78rem;margin:.35rem 0 0;">
+        <p class="muted ws-hint-mt" >
             <?= $includeBots ? 'All requests, robots included.' : 'Human requests only (robots hidden).' ?>
             Peak <?= e($num(max(array_column($series, 'hits') ?: [0]))) ?>,
             quietest <?= e($num(min(array_column($series, 'hits') ?: [0]))) ?>.
@@ -139,7 +139,7 @@ $humanShare    = $trafficRows > 0
     </div>
 
     <div class="stats-panel">
-        <h2>Hourly profile <span class="muted" style="font-weight:400;font-size:.78rem;">(average per day)</span></h2>
+        <h2>Hourly profile <span class="muted ws-hint" >(average per day)</span></h2>
         <?= Charts::bars(
             array_map(static fn (array $h): string => $h['hour'] % 6 === 0 ? $h['label'] : '', $hourly),
             array_column($hourly, 'hits'),
@@ -148,7 +148,7 @@ $humanShare    = $trafficRows > 0
             '#0ea5e9',
             '%s hits'
         ) ?>
-        <p class="muted" style="font-size:.78rem;margin:.35rem 0 0;">
+        <p class="muted ws-hint-mt" >
             Shows when the site is busiest in <?= e($timezoneName) ?>.
         </p>
     </div>
@@ -239,7 +239,7 @@ $humanShare    = $trafficRows > 0
 <?php // ---- Visitors ?>
 <div class="stats-grid">
     <div class="stats-panel">
-        <h2>Visit quality <span class="muted" style="font-weight:400;font-size:.78rem;">(humans only)</span></h2>
+        <h2>Visit quality <span class="muted ws-hint" >(humans only)</span></h2>
         <table>
             <tbody>
                 <tr><td>Sessions</td><td class="u-right"><?= e($num($quality['visits'])) ?></td></tr>
@@ -319,7 +319,7 @@ $humanShare    = $trafficRows > 0
 <?php // ---- Request types, statuses, file types ?>
 <div class="stats-grid">
     <div class="stats-panel">
-        <h2>Request types <span class="muted" style="font-weight:400;font-size:.78rem;">(all traffic)</span></h2>
+        <h2>Request types <span class="muted ws-hint" >(all traffic)</span></h2>
         <?php
         $mixSlices = array_map(static function (array $row, int $i): array {
             $colors = ['#7c3aed', '#0ea5e9', '#16a34a'];
@@ -342,7 +342,7 @@ $humanShare    = $trafficRows > 0
     </div>
 
     <div class="stats-panel">
-        <h2>HTTP status codes <span class="muted" style="font-weight:400;font-size:.78rem;">(all traffic)</span></h2>
+        <h2>HTTP status codes <span class="muted ws-hint" >(all traffic)</span></h2>
         <?php if ($statuses === []): ?>
             <?= admin_empty('trend', 'No data', 'Nothing was recorded in this range.') ?>
         <?php else: ?>
@@ -369,7 +369,7 @@ $humanShare    = $trafficRows > 0
     </div>
 
     <div class="stats-panel">
-        <h2>Static file types <span class="muted" style="font-weight:400;font-size:.78rem;">(all traffic)</span></h2>
+        <h2>Static file types <span class="muted ws-hint" >(all traffic)</span></h2>
         <?php if ($fileTypes === []): ?>
             <?= admin_empty('users', 'No static files served') ?>
         <?php else: ?>
@@ -390,8 +390,8 @@ $humanShare    = $trafficRows > 0
 </div>
 
 <?php // ---- Robots ?>
-<div class="stats-panel" style="margin-bottom:1.5rem;">
-    <h2>Robots <span class="muted" style="font-weight:400;font-size:.78rem;">
+<div class="stats-panel ws-mb-lg" >
+    <h2>Robots <span class="muted ws-hint" >
         (<?= e(rtrim(rtrim(number_format($summary['totals']['bot_share'], 1), '0'), '.')) ?>% of all requests,
         <?= e($humanShare) ?>% human)
     </span></h2>
@@ -416,7 +416,7 @@ $humanShare    = $trafficRows > 0
 </div>
 
 <?php // ---- Maintenance: re-parse + rollup health ?>
-<div class="stats-panel" style="margin-bottom:1.5rem;">
+<div class="stats-panel ws-mb-lg" >
     <h2>Log aggregation</h2>
     <p class="muted u-fs-085">
         Refreshing <?= e($from) ?> to <?= e($to) ?>, the last
@@ -426,7 +426,7 @@ $humanShare    = $trafficRows > 0
         Last update <?= e($health['updated_at'] ?? 'never') ?>.
     </p>
 
-    <form method="post" action="<?= url('/admin/analytics/reparse') ?>" style="display:flex;gap:.75rem;align-items:end;flex-wrap:wrap;margin:.5rem 0 1rem;">
+    <form method="post" action="<?= url('/admin/analytics/reparse') ?>" class="ws-filters">
         <?= csrf_field() ?>
         <input type="hidden" name="range" value="<?= e($currentRange) ?>">
         <?php if ($includeBots): ?>
@@ -434,11 +434,11 @@ $humanShare    = $trafficRows > 0
         <?php endif; ?>
 
         <div>
-            <label for="ws-from" style="display:block;font-size:.75rem;">From</label>
+            <label for="ws-from" class="ws-block-75">From</label>
             <input type="date" id="ws-from" name="from" value="<?= e($from) ?>" min="<?= e($health['first_day'] ?? $from) ?>">
         </div>
         <div>
-            <label for="ws-to" style="display:block;font-size:.75rem;">To</label>
+            <label for="ws-to" class="ws-block-75">To</label>
             <input type="date" id="ws-to" name="to" value="<?= e($to) ?>">
         </div>
         <button type="submit" class="btn btn-sm">Re-parse logs</button>
