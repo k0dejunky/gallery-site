@@ -4096,3 +4096,24 @@ th.adm-inline-pending {
 .admin-theme .admin-main .ch-inline-80 { font-size:.8rem;display:inline-flex;align-items:center;gap:.25rem; }
 .admin-theme .admin-main .ch-hidden { display:none; }
 .admin-theme .admin-main .ch-flex-row { display:flex;gap:.4rem;align-items:center; }
+
+/* ---------- Purchase ledger ---------------------------------------------
+   views/admin/engagement_purchases.php carried 23 style attributes; they become these classes. */
+.admin-theme .admin-main .ep-tile { border:1px solid var(--card-border,#ddd);border-radius:8px;padding:1rem;background:var(--card-bg,#fff); }
+.admin-theme .admin-main .ep-kpi { font-size:1.6rem; }
+.admin-theme .admin-main .ep-table { width:100%;border-collapse:collapse; }
+.admin-theme .admin-main .ep-cell-right { text-align:right;padding:.4rem .5rem; }
+/* The two <td>s that used this keep text-align INLINE: the base
+   .admin-theme .admin-main table td:last-child { text-align:center } is
+   (0,3,2) and beats any (0,3,0) class, which would centre their controls. */
+.admin-theme .admin-main .ep-toolbar { display:flex;gap:1rem;flex-wrap:wrap;margin:1rem 0; }
+.admin-theme .admin-main .ep-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin-bottom:1.5rem; }
+.admin-theme .admin-main .ep-mt-neg { margin-top:-.75rem; }
+.admin-theme .admin-main .ep-mb-lg { margin-bottom:1.5rem; }
+.admin-theme .admin-main .ep-mt-0 { margin-top:0; }
+.admin-theme .admin-main .ep-nowrap { white-space:nowrap; }
+.admin-theme .admin-main .ep-w-12 { width:12rem; }
+.admin-theme .admin-main .ep-mt-md { margin-top:.75rem; }
+.admin-theme .admin-main .ep-cell-nowrap { padding:.4rem .5rem;white-space:nowrap; }
+.admin-theme .admin-main .ep-w-auto { width:auto; }
+.admin-theme .admin-main .ep-w-9 { width:9rem; }

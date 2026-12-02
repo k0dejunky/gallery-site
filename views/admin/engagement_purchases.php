@@ -2,26 +2,26 @@
 
 <p class="muted">Every one-off sale recorded by the site: gallery unlocks and tips. Subscriptions are tracked separately under Membership.</p>
 
-<p style="display:flex;gap:1rem;flex-wrap:wrap;margin:1rem 0;">
+<p class="ep-toolbar">
     <a class="btn btn-sm btn-outline" href="<?= url('/admin/engagement') ?>">&larr; Back to Engagement</a>
 </p>
 
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin-bottom:1.5rem;">
-    <div style="border:1px solid var(--card-border,#ddd);border-radius:8px;padding:1rem;background:var(--card-bg,#fff);">
+<div class="ep-grid">
+    <div class="ep-tile">
         <div class="muted">Unlock revenue</div>
-        <div style="font-size:1.6rem;">$<?= e(number_format((float) $unlockTotal, 2)) ?></div>
+        <div class="ep-kpi">$<?= e(number_format((float) $unlockTotal, 2)) ?></div>
     </div>
-    <div style="border:1px solid var(--card-border,#ddd);border-radius:8px;padding:1rem;background:var(--card-bg,#fff);">
+    <div class="ep-tile">
         <div class="muted">Tips recorded</div>
-        <div style="font-size:1.6rem;">$<?= e(number_format((float) $tipsTotal, 2)) ?></div>
+        <div class="ep-kpi">$<?= e(number_format((float) $tipsTotal, 2)) ?></div>
     </div>
-    <div style="border:1px solid var(--card-border,#ddd);border-radius:8px;padding:1rem;background:var(--card-bg,#fff);">
+    <div class="ep-tile">
         <div class="muted">Gift revenue</div>
-        <div style="font-size:1.6rem;">$<?= e(number_format((float) ($giftTotal ?? 0), 2)) ?></div>
+        <div class="ep-kpi">$<?= e(number_format((float) ($giftTotal ?? 0), 2)) ?></div>
     </div>
 </div>
 
-<p class="muted" style="margin-top:-.75rem;">
+<p class="muted ep-mt-neg" >
     A <strong>disputed</strong> charge is a chargeback the processor has not decided yet: it is not counted
     as revenue and its unlock is closed until the dispute is won.
 </p>
@@ -37,12 +37,12 @@ $openRefunds = array_values(array_filter($refundRequests, static function (array
     return (string) ($r['status'] ?? '') === \App\Models\RefundRequest::STATUS_OPEN;
 }));
 ?>
-<div class="card" style="margin-bottom:1.5rem;">
-    <h2 style="margin-top:0;">Refund requests <?php if ($openRefunds !== []): ?><span class="pill pill-accent"><?= count($openRefunds) ?> waiting</span><?php endif; ?></h2>
+<div class="card ep-mb-lg" >
+    <h2 class="ep-mt-0">Refund requests <?php if ($openRefunds !== []): ?><span class="pill pill-accent"><?= count($openRefunds) ?> waiting</span><?php endif; ?></h2>
     <?php if ($refundRequests === []): ?>
         <?= admin_empty('dollar', 'No refund requests', "A member asks for one from their own receipts page; it appears here for a decision.") ?>
     <?php else: ?>
-        <table style="width:100%;border-collapse:collapse;">
+        <table class="ep-table">
             <thead>
                 <tr>
                     <th class="u-left-pad">Opened</th>
@@ -50,7 +50,7 @@ $openRefunds = array_values(array_filter($refundRequests, static function (array
                     <th class="u-left-pad">Charge</th>
                     <th class="u-left-pad">Reason</th>
                     <th class="u-left-pad">Status</th>
-                    <th style="text-align:right;padding:.4rem .5rem;">Decision</th>
+                    <th class="ep-cell-right">Decision</th>
                 </tr>
             </thead>
             <tbody>
@@ -70,7 +70,7 @@ $openRefunds = array_values(array_filter($refundRequests, static function (array
                     $isOpen     = (string) ($request['status'] ?? '') === \App\Models\RefundRequest::STATUS_OPEN;
                     ?>
                     <tr>
-                        <td class="muted u-pad-04-05" style="white-space:nowrap;"><?= e(tzdate('Y-m-d H:i', (string) $request['created_at'])) ?></td>
+                        <td class="muted u-pad-04-05 ep-nowrap" ><?= e(tzdate('Y-m-d H:i', (string) $request['created_at'])) ?></td>
                         <td class="u-pad-04-05"><?= e((string) $request['user_email']) ?></td>
                         <td class="u-pad-04-05">
                             <code><?= e($chargeNo) ?></code><br>
@@ -87,7 +87,7 @@ $openRefunds = array_values(array_filter($refundRequests, static function (array
                             <?php if ($isOpen && \App\Core\Auth::can('monetisation')): ?>
                                 <form class="inline" method="post" action="<?= url('/admin/engagement/refunds/' . (int) $request['id']) ?>">
                                     <?= csrf_field() ?>
-                                    <input type="text" name="admin_note" placeholder="Note (optional)" style="width:12rem;">
+                                    <input type="text" name="admin_note" placeholder="Note (optional)" class="ep-w-12">
                                     <button type="submit" name="status" value="approved" class="btn btn-sm">Approve</button>
                                     <button type="submit" name="status" value="denied" class="btn btn-sm btn-ghost">Decline</button>
                                 </form>
@@ -97,7 +97,7 @@ $openRefunds = array_values(array_filter($refundRequests, static function (array
                 <?php endforeach; ?>
             </tbody>
         </table>
-        <p class="muted" style="margin-top:.75rem;">
+        <p class="muted ep-mt-md" >
             Approving a one-off charge refunds it at the processor and revokes the unlock.
             A membership term is refunded in the processor by hand; the site records the decision.
         </p>
@@ -106,7 +106,7 @@ $openRefunds = array_values(array_filter($refundRequests, static function (array
 
 <?php if (empty($purchases)): ?>
     <?= admin_empty('dollar', 'No purchases yet', 'A member unlocks a gallery or a one-off purchase is marked paid, it appears here.') ?>
-<?php else: ?>    <table style="width:100%;border-collapse:collapse;">
+<?php else: ?>    <table class="ep-table">
         <thead>
             <tr>
                 <th class="u-left-pad">ID</th>
@@ -117,7 +117,7 @@ $openRefunds = array_values(array_filter($refundRequests, static function (array
                 <th class="u-left-pad">Amount</th>
                 <th class="u-left-pad">Gateway</th>
                 <th class="u-left-pad">Status</th>
-                <th style="text-align:right;padding:.4rem .5rem;">Set status</th>
+                <th class="ep-cell-right">Set status</th>
             </tr>
         </thead>
         <tbody>
@@ -135,7 +135,7 @@ $openRefunds = array_values(array_filter($refundRequests, static function (array
             <?php foreach ($purchases as $purchase): ?>
                 <tr>
                     <td class="muted u-pad-04-05">#<?= (int) $purchase['id'] ?></td>
-                    <td class="muted" style="padding:.4rem .5rem;white-space:nowrap;"><?= e(tzdate('Y-m-d H:i', (string) $purchase['created_at'])) ?></td>
+                    <td class="muted ep-cell-nowrap" ><?= e(tzdate('Y-m-d H:i', (string) $purchase['created_at'])) ?></td>
                     <td class="u-pad-04-05"><?= e((string) $purchase['user_email']) ?></td>
                     <td class="u-pad-04-05"><?= e(ucfirst((string) $purchase['item_type'])) ?></td>
                     <td class="u-pad-04-05">
@@ -154,12 +154,12 @@ $openRefunds = array_values(array_filter($refundRequests, static function (array
                         <?php if (\App\Core\Auth::can('monetisation')): ?>
                         <form class="inline" method="post" action="<?= url('/admin/engagement/purchases/' . (int) $purchase['id']) ?>">
                             <?= csrf_field() ?>
-                            <select name="status" style="width:auto;">
+                            <select name="status" class="ep-w-auto">
                                 <?php foreach (['pending', 'paid', 'granted', 'refunded', 'disputed'] as $status): ?>
                                     <option value="<?= $status ?>"<?= $purchase['status'] === $status ? ' selected' : '' ?>><?= e($purchaseStatusLabels[$status] ?? ucfirst($status)) ?></option>
                                 <?php endforeach; ?>
                             </select>
-                            <input type="text" name="note" placeholder="Note (optional)" style="width:9rem;">
+                            <input type="text" name="note" placeholder="Note (optional)" class="ep-w-9">
                             <button type="submit" class="btn btn-sm">Save</button>
                         </form>
                         <?php endif; ?>

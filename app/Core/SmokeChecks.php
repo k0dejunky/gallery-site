@@ -1493,8 +1493,9 @@ class SmokeChecks
             // 25; five stay - three swatch colours are PHP values and two use
             // the member radius token, which an admin class must not carry)
             // -> 451 (the chat admin page's 23; its online/away colour is a
-            // class chosen in PHP now).
-            $limit = 451;
+            // class chosen in PHP now) -> 430 (the purchase ledger's 23; two
+            // table cells keep text-align inline - see the td:last-child note).
+            $limit = 430;
             $count = 0;
             $files = array_merge(glob($root . '/views/*.php') ?: [], glob($root . '/views/*/*.php') ?: []);
             foreach ($files as $file) {
