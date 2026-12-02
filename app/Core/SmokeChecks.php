@@ -1484,8 +1484,12 @@ class SmokeChecks
             // attributes: layout one-offs became classes, dynamic values became
             // is-ok/is-err or a <progress>) -> 605 (the auto-poster page's 88
             // attributes, the admin layout's impersonation banner and the four
-            // Charts <svg> blocks) -> 557 (the System page's 48).
-            $limit = 557;
+            // Charts <svg> blocks) -> 557 (the System page's 48) -> 520 (the
+            // gallery list's 40: 37 became classes; the two <details> callouts
+            // keep their padding because the .admin-main > * gutter rule is
+            // (0,6,0) and beats any generated class, and the empty-category
+            // <option> keeps an inline colour a class cannot give it in Safari).
+            $limit = 520;
             $count = 0;
             $files = array_merge(glob($root . '/views/*.php') ?: [], glob($root . '/views/*/*.php') ?: []);
             foreach ($files as $file) {

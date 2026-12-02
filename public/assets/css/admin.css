@@ -4009,3 +4009,31 @@ th.adm-inline-pending {
 .admin-theme .admin-main .sys-11 { font-size:1.1rem; }
 .admin-theme .admin-main .sys-mt-md-85 { margin-top:.75rem;font-size:.85rem; }
 .admin-theme .admin-main .sys-list-85 { margin:.25rem 0 0;padding-left:1.25rem;font-size:.85rem; }
+
+/* ---------- Gallery list page -------------------------------------------
+   views/admin/galleries.php carried 40 style attributes; they become these
+   classes. NOTE: a direct child of .admin-main is hit by the base gutter rule
+   .admin-theme .admin-main > *:not(...) x4 = (0,6,0), which forces 24px side
+   padding and auto margins - nothing scoped (0,3,0) can beat it, so a
+   migrated block's own padding/margins must stay inline (the two <details>
+   callouts here) or the base rule has to change. */
+.admin-theme .admin-main .gl-input { width:100%;box-sizing:border-box;font-size:.85rem;padding:.3rem .4rem;border:1px solid var(--adm-border-strong);border-radius:4px; }
+.admin-theme .admin-main .gl-cell { padding:.3rem .5rem; }
+.admin-theme .admin-main .gl-mt-md { margin-top:.75rem; }
+.admin-theme .admin-main .gl-check { cursor:pointer;font-weight:600; }
+.admin-theme .admin-main .gl-table { width:100%;border-collapse:collapse; }
+.admin-theme .admin-main .gl-cell-right { padding:.3rem .5rem;text-align:right; }
+.admin-theme .admin-main .gl-h3 { margin:.9rem 0 .4rem;font-size:.9rem; }
+.admin-theme .admin-main .gl-regular { font-weight:400;font-size:.82rem; }
+.admin-theme .admin-main .gl-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:.75rem 1rem; }
+.admin-theme .admin-main .gl-72 { font-size:.72rem; }
+.admin-theme .admin-main .gl-hint-inline { font-size:.78rem;margin-left:.5rem; }
+.admin-theme .admin-main .gl-mb-md { margin-bottom:.75rem; }
+.admin-theme .admin-main .gl-mt { margin:.5rem 0 0; }
+.admin-theme .admin-main .gl-card { border:1px solid var(--pink-300);border-radius:6px;padding:.75rem 1rem;margin-bottom:.75rem;background:var(--adm-surface); }
+.admin-theme .admin-main .gl-card-title { margin:0 0 .4rem;font-size:.95rem; }
+.admin-theme .admin-main .gl-list { margin:0;padding-left:1.2rem; }
+.admin-theme .admin-main .is-err { color:var(--adm-err) }
+.admin-theme .admin-main .is-ok { color:var(--adm-ok); }
+.admin-theme .admin-main .gl-sm { font-size:var(--font-size-sm); }
+.admin-theme .admin-main .gl-w-65 { width:6.5rem; }

@@ -111,17 +111,17 @@ $filterLevelKey = $filterLevel === null ? 'all' : (string) $filterLevel;
     <?php // Folder-import app settings (pulled by the Windows app / Ubuntu importer). ?>
     <?php $importS = is_array($importSettings ?? null) ? $importSettings : []; ?>
     <details class="mg-import-settings" style="border:1px solid var(--pink-300);border-radius:var(--card-radius,8px);padding:1rem 1.25rem;background:var(--pink-100);margin-bottom:1rem;">
-        <summary style="cursor:pointer;font-weight:600;">
+        <summary class="gl-check">
             Folder import app settings
-            <span class="muted" style="font-weight:400;font-size:.82rem;">— the Windows app / Ubuntu importer pulls these on each run</span>
+            <span class="muted gl-regular" >— the Windows app / Ubuntu importer pulls these on each run</span>
         </summary>
-        <form method="post" action="<?= url('/admin/galleries/import-settings') ?>" style="margin-top:.75rem;">
+        <form method="post" action="<?= url('/admin/galleries/import-settings') ?>" class="gl-mt-md">
             <?= csrf_field() ?>
-            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:.75rem 1rem;">
+            <div class="gl-grid">
                 <div>
                     <label class="muted u-label">Machine name (host/posted below apply to this machine)</label>
-                    <input type="text" name="import_machine" value="<?= e((string) ($importS['machine_name'] ?? '')) ?>" placeholder="win-box / linux" style="width:100%;box-sizing:border-box;font-size:.85rem;padding:.3rem .4rem;border:1px solid var(--adm-border-strong);border-radius:4px;">
-                    <span class="muted" style="font-size:.72rem;">Each machine keeps its own host/posted folders; blank = shared default.</span>
+                    <input type="text" name="import_machine" value="<?= e((string) ($importS['machine_name'] ?? '')) ?>" placeholder="win-box / linux" class="gl-input">
+                    <span class="muted gl-72" >Each machine keeps its own host/posted folders; blank = shared default.</span>
                 </div>
                 <div>
                     <label class="muted u-label">Enabled</label>
@@ -129,44 +129,44 @@ $filterLevelKey = $filterLevel === null ? 'all' : (string) $filterLevel;
                 </div>
                 <div>
                     <label class="muted u-label">Daily schedule (HH:MM, blank = interval only)</label>
-                    <input type="text" name="import_schedule" value="<?= e((string) ($importS['schedule'] ?? '')) ?>" placeholder="06:00" style="width:100%;box-sizing:border-box;font-size:.85rem;padding:.3rem .4rem;border:1px solid var(--adm-border-strong);border-radius:4px;">
+                    <input type="text" name="import_schedule" value="<?= e((string) ($importS['schedule'] ?? '')) ?>" placeholder="06:00" class="gl-input">
                 </div>
                 <div>
                     <label class="muted u-label">Interval (minutes, 0 = off)</label>
-                    <input type="number" name="import_interval_minutes" min="0" value="<?= (int) ($importS['interval_minutes'] ?? 0) ?>" style="width:100%;box-sizing:border-box;font-size:.85rem;padding:.3rem .4rem;border:1px solid var(--adm-border-strong);border-radius:4px;">
+                    <input type="number" name="import_interval_minutes" min="0" value="<?= (int) ($importS['interval_minutes'] ?? 0) ?>" class="gl-input">
                 </div>
                 <div>
                     <label class="muted u-label">Host folder (on the Windows box / Ubuntu)</label>
-                    <input type="text" name="import_host_folder" value="<?= e((string) ($importS['host_folder'] ?? '')) ?>" placeholder="C:\work\incoming" style="width:100%;box-sizing:border-box;font-size:.85rem;padding:.3rem .4rem;border:1px solid var(--adm-border-strong);border-radius:4px;">
+                    <input type="text" name="import_host_folder" value="<?= e((string) ($importS['host_folder'] ?? '')) ?>" placeholder="C:\work\incoming" class="gl-input">
                 </div>
                 <div>
                     <label class="muted u-label">Posted folder (defaults to &lt;host&gt;/posted)</label>
-                    <input type="text" name="import_posted_folder" value="<?= e((string) ($importS['posted_folder'] ?? '')) ?>" placeholder="C:\work\incoming\posted" style="width:100%;box-sizing:border-box;font-size:.85rem;padding:.3rem .4rem;border:1px solid var(--adm-border-strong);border-radius:4px;">
+                    <input type="text" name="import_posted_folder" value="<?= e((string) ($importS['posted_folder'] ?? '')) ?>" placeholder="C:\work\incoming\posted" class="gl-input">
                 </div>
                 <div>
                     <label class="muted u-label">Import token (GALLERY_IMPORT_KEY)</label>
-                    <input type="password" name="import_token" value="" placeholder="<?= empty($importS['import_token']) ? 'set the key' : 'Leave blank to keep the saved key' ?>" style="width:100%;box-sizing:border-box;font-size:.85rem;padding:.3rem .4rem;border:1px solid var(--adm-border-strong);border-radius:4px;">
+                    <input type="password" name="import_token" value="" placeholder="<?= empty($importS['import_token']) ? 'set the key' : 'Leave blank to keep the saved key' ?>" class="gl-input">
                 </div>
                 <div>
                     <label class="muted u-label">Spacing (hours between galleries)</label>
-                    <input type="number" name="import_spacing_hours" min="1" max="168" value="<?= (int) ($importS['spacing_hours'] ?? 24) ?>" style="width:100%;box-sizing:border-box;font-size:.85rem;padding:.3rem .4rem;border:1px solid var(--adm-border-strong);border-radius:4px;">
+                    <input type="number" name="import_spacing_hours" min="1" max="168" value="<?= (int) ($importS['spacing_hours'] ?? 24) ?>" class="gl-input">
                 </div>
                 <div>
                     <label class="muted u-label">Min membership level</label>
-                    <input type="number" name="import_min_level" min="0" max="3" value="<?= (int) ($importS['min_level'] ?? 0) ?>" style="width:100%;box-sizing:border-box;font-size:.85rem;padding:.3rem .4rem;border:1px solid var(--adm-border-strong);border-radius:4px;">
+                    <input type="number" name="import_min_level" min="0" max="3" value="<?= (int) ($importS['min_level'] ?? 0) ?>" class="gl-input">
                 </div>
                 <div>
                     <label class="muted u-label">Gallery description</label>
-                    <input type="text" name="import_description" value="<?= e((string) ($importS['description'] ?? '')) ?>" style="width:100%;box-sizing:border-box;font-size:.85rem;padding:.3rem .4rem;border:1px solid var(--adm-border-strong);border-radius:4px;">
+                    <input type="text" name="import_description" value="<?= e((string) ($importS['description'] ?? '')) ?>" class="gl-input">
                 </div>
                 <div>
                     <label class="muted u-label">Secret gallery</label>
                     <label class="chip"><input type="checkbox" name="import_is_secret" value="1" <?= !empty($importS['is_secret']) ? 'checked' : '' ?>> Imported galleries are secret</label>
                 </div>
             </div>
-            <div style="margin-top:.75rem;">
+            <div class="gl-mt-md">
                 <button type="submit" class="btn btn-sm">Save import settings</button>
-                <span class="muted" style="font-size:.78rem;margin-left:.5rem;">
+                <span class="muted gl-hint-inline" >
                     Used by <code>gallery_import.py</code> on the training PC (192.168.1.250) and the Ubuntu cron.
                 </span>
             </div>
@@ -177,15 +177,15 @@ $filterLevelKey = $filterLevel === null ? 'all' : (string) $filterLevel;
         // galleries. The admin picks which gallery to remove (soft-delete —
         // photos are shared, so removing a copy never touches the media). ?>
     <details style="border:1px solid var(--pink-300);border-radius:var(--card-radius,8px);padding:1rem 1.25rem;background:var(--pink-100);margin-bottom:1rem;">
-        <summary style="cursor:pointer;font-weight:600;" id="dup-galleries-summary">Duplicate galleries (<?= count($duplicateReport['exact'] ?? []) ?> group<?= count($duplicateReport['exact'] ?? []) === 1 ? '' : 's' ?>)</summary>
-        <div style="margin-top:.75rem;">
+        <summary class="gl-check" id="dup-galleries-summary">Duplicate galleries (<?= count($duplicateReport['exact'] ?? []) ?> group<?= count($duplicateReport['exact'] ?? []) === 1 ? '' : 's' ?>)</summary>
+        <div class="gl-mt-md">
             <p class="muted u-fs-085">
                 Galleries that reference the same media, sometimes under different names (re-imports).
                 Scanned <?= e((string) ($duplicateReport['scanned_at'] ?? 'never')) ?> —
                 <?= (int) ($duplicateReport['total_galleries'] ?? 0) ?> galleries. Removing a copy soft-deletes
                 the gallery only; the media stays in the kept gallery.
             </p>
-            <form class="inline" method="post" action="<?= url('/admin/galleries/duplicates/scan') ?>" style="margin-bottom:.75rem;">
+            <form class="inline gl-mb-md" method="post" action="<?= url('/admin/galleries/duplicates/scan') ?>" >
                 <?= csrf_field() ?>
                 <button type="submit" class="btn btn-sm">Scan now</button>
             </form>
@@ -194,26 +194,26 @@ $filterLevelKey = $filterLevel === null ? 'all' : (string) $filterLevel;
             <?php $near  = $duplicateReport['near'] ?? []; ?>
             <?php $contained = $duplicateReport['contained'] ?? []; ?>
             <?php if ($exact === [] && $near === [] && $contained === []): ?>
-                <p class="muted" style="margin:.5rem 0 0;">No duplicate galleries found.</p>
+                <p class="muted gl-mt" >No duplicate galleries found.</p>
             <?php else: ?>
                 <?php foreach ($exact as $group): ?>
-                    <div class="dup-group" style="border:1px solid var(--pink-300);border-radius:6px;padding:.75rem 1rem;margin-bottom:.75rem;background:var(--adm-surface);">
-                        <h4 style="margin:0 0 .4rem;font-size:.95rem;">
+                    <div class="dup-group gl-card" >
+                        <h4 class="gl-card-title">
                             <?= count($group['galleries']) ?> galleries share the same <?= (int) $group['photos'] ?> photos
                         </h4>
-                        <table style="width:100%;border-collapse:collapse;">
+                        <table class="gl-table">
                             <tbody>
                                 <?php foreach ($group['galleries'] as $dup): ?>
                                     <?php $dupId = (int) $dup['id']; ?>
                                     <tr data-gallery-id="<?= $dupId ?>">
-                                        <td style="padding:.3rem .5rem;">
+                                        <td class="gl-cell">
                                             <a href="<?= url('/admin/galleries/' . $dupId) ?>"><?= e((string) $dup['title']) ?></a>
                                             <?php if (!empty($dup['is_secret'])): ?><span class="pill pill-warn">Secret</span><?php endif; ?>
                                             <?php if (!empty($dup['published_at']) && $dup['published_at'] > gmdate('Y-m-d H:i:s')): ?><span class="pill pill-warn">Scheduled</span><?php endif; ?>
                                         </td>
-                                        <td style="padding:.3rem .5rem;" class="muted"><?= (int) $dup['photo_count'] ?> photos</td>
-                                        <td style="padding:.3rem .5rem;" class="muted">#<?= $dupId ?></td>
-                                        <td style="padding:.3rem .5rem;text-align:right;">
+                                        <td  class="muted gl-cell"><?= (int) $dup['photo_count'] ?> photos</td>
+                                        <td  class="muted gl-cell">#<?= $dupId ?></td>
+                                        <td class="gl-cell-right">
                                             <form class="inline dup-remove-form" method="post" data-no-progress
                                                   action="<?= url('/admin/galleries/' . $dupId . '/delete') ?>"
                                                   data-title="<?= e((string) $dup['title']) ?>" data-id="<?= $dupId ?>">
@@ -229,17 +229,17 @@ $filterLevelKey = $filterLevel === null ? 'all' : (string) $filterLevel;
                 <?php endforeach; ?>
 
                 <?php if ($near !== []): ?>
-                    <h4 style="margin:.9rem 0 .4rem;font-size:.9rem;">Near-duplicates (share most photos)</h4>
-                    <table style="width:100%;border-collapse:collapse;">
+                    <h4 class="gl-h3">Near-duplicates (share most photos)</h4>
+                    <table class="gl-table">
                         <tbody>
                             <?php foreach (array_slice($near, 0, 8) as $pair): ?>
                                 <tr>
-                                    <td style="padding:.3rem .5rem;">
+                                    <td class="gl-cell">
                                         <a href="<?= url('/admin/galleries/' . (int) $pair['a']['id']) ?>"><?= e((string) $pair['a']['title']) ?></a>
                                         <span class="muted">vs</span>
                                         <a href="<?= url('/admin/galleries/' . (int) $pair['b']['id']) ?>"><?= e((string) $pair['b']['title']) ?></a>
                                     </td>
-                                    <td style="padding:.3rem .5rem;text-align:right;" class="muted"><?= (int) round($pair['similarity'] * 100) ?>% shared</td>
+                                    <td  class="muted gl-cell-right"><?= (int) round($pair['similarity'] * 100) ?>% shared</td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
@@ -247,8 +247,8 @@ $filterLevelKey = $filterLevel === null ? 'all' : (string) $filterLevel;
                 <?php endif; ?>
 
                 <?php if ($contained !== []): ?>
-                    <h4 style="margin:.9rem 0 .4rem;font-size:.9rem;">Contained (one gallery inside another)</h4>
-                    <ul style="margin:0;padding-left:1.2rem;">
+                    <h4 class="gl-h3">Contained (one gallery inside another)</h4>
+                    <ul class="gl-list">
                         <?php foreach (array_slice($contained, 0, 8) as $pair): ?>
                             <li class="muted u-fs-085">
                                 <a href="<?= url('/admin/galleries/' . (int) $pair['a']['id']) ?>"><?= e((string) $pair['a']['title']) ?></a>
@@ -305,9 +305,9 @@ $filterLevelKey = $filterLevel === null ? 'all' : (string) $filterLevel;
                 </select>
                 <?php // Only used by "Set pay-per-view price": a one-off unlock
                       // sits between the free tier and a subscription. ?>
-                <label for="mg-bulk-ppv" class="muted" style="font-size:var(--font-size-sm);">PPV price ($)</label>
+                <label for="mg-bulk-ppv" class="muted gl-sm" >PPV price ($)</label>
                 <input type="number" step="0.01" min="0.01" max="500" name="ppv_price" id="mg-bulk-ppv"
-                       placeholder="4.99" style="width:6.5rem;">
+                       placeholder="4.99" class="gl-w-65">
                 <button type="submit" class="btn btn-sm">Apply</button>
             </div>
         </div>
@@ -402,9 +402,9 @@ $filterLevelKey = $filterLevel === null ? 'all' : (string) $filterLevel;
                         </td>
                         <td class="mg-date mg-scheduled">
                             <?php if (!empty($gallery['published_at']) && $gallery['published_at'] > gmdate('Y-m-d H:i:s')): ?>
-                                <span style="color:var(--adm-err);" title="<?= e(tzdate('Y-m-d H:i', $gallery['published_at'])) ?>"><?= e(tzdate('M j, H:i', $gallery['published_at'])) ?></span>
+                                <span class="is-err" title="<?= e(tzdate('Y-m-d H:i', $gallery['published_at'])) ?>"><?= e(tzdate('M j, H:i', $gallery['published_at'])) ?></span>
                             <?php else: ?>
-                                <span style="color:var(--adm-ok);" title="<?= e(tzdate('Y-m-d H:i', !empty($gallery['published_at']) ? $gallery['published_at'] : $gallery['created_at'])) ?>"><?= e(tzdate('M j, H:i', !empty($gallery['published_at']) ? $gallery['published_at'] : $gallery['created_at'])) ?></span>
+                                <span class="is-ok" title="<?= e(tzdate('Y-m-d H:i', !empty($gallery['published_at']) ? $gallery['published_at'] : $gallery['created_at'])) ?>"><?= e(tzdate('M j, H:i', !empty($gallery['published_at']) ? $gallery['published_at'] : $gallery['created_at'])) ?></span>
                             <?php endif; ?>
                         </td>
                         <td class="mg-date" title="<?= !empty($gallery['created_at']) ? e(tzdate('Y-m-d H:i', $gallery['created_at'])) : '' ?>"><?= !empty($gallery['created_at']) ? e(tzdate('M j, H:i', $gallery['created_at'])) : '' ?></td>
