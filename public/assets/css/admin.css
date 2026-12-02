@@ -4037,3 +4037,24 @@ th.adm-inline-pending {
 .admin-theme .admin-main .is-ok { color:var(--adm-ok); }
 .admin-theme .admin-main .gl-sm { font-size:var(--font-size-sm); }
 .admin-theme .admin-main .gl-w-65 { width:6.5rem; }
+
+/* ---------- Gallery manage page -----------------------------------------
+   views/admin/manage.php carried 26 style attributes; they become these classes. */
+.admin-theme .admin-main .mng-mt-sm { margin-top: var(--spacing-sm); }
+.admin-theme .admin-main .mng-mt-6 { margin-top:.6rem; }
+.admin-theme .admin-main .mng-minw-280 { min-width:280px; }
+.admin-theme .admin-main .is-err { color:var(--adm-err); }
+.admin-theme .admin-main .mng-inline-ml { display:inline;margin-left:.5rem; }
+.admin-theme .admin-main .mng-inline { display:inline; }
+.admin-theme .admin-main .mng-callout { border:1px solid var(--purple-400, #a855f7);border-radius:var(--card-radius,8px);background:var(--pink-100, #fdf4ff);padding:1rem;margin-bottom:1.25rem; }
+.admin-theme .admin-main .mng-mb-sm { margin-bottom: var(--spacing-sm); }
+.admin-theme .admin-main .mng-inline-flex { display:inline-flex;align-items:center;gap:.4rem; }
+.admin-theme .admin-main .mng-80em { font-size:.8em; }
+.admin-theme .admin-main .mng-row { margin-top:.5rem;display:flex;gap:.5rem;flex-wrap:wrap; }
+.admin-theme .admin-main .mng-mt-xs { margin-top:.5rem; }
+.admin-theme .admin-main .mng-ml-xs { margin-top:.5rem;margin-left:.5rem; }
+.admin-theme .admin-main .mng-maxw-170 { max-width:170px; }
+.admin-theme .admin-main .mng-card { margin-top:1.5rem;border:1px solid var(--card-border,#ddd);border-radius:var(--card-radius,8px);padding:1.25rem;background:var(--card-bg,#fff); }
+.admin-theme .admin-main .mng-check { cursor:pointer;font-weight:600; }
+.admin-theme .admin-main .mng-table { width:100%;border-collapse:collapse;margin-top:.75rem; }
+.admin-theme .admin-main .mng-cell-right { text-align:right;padding:.4rem .5rem; }

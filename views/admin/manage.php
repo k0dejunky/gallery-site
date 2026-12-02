@@ -2,10 +2,10 @@
 
 <?php // Scheduled-publication notice: a queued gallery is hidden publicly until its publish moment. ?>
 <?php if (!empty($gallery['published_at']) && $gallery['published_at'] > gmdate('Y-m-d H:i:s')): ?>
-    <div style="border:1px solid var(--purple-400, #a855f7);border-radius:var(--card-radius,8px);background:var(--pink-100, #fdf4ff);padding:1rem;margin-bottom:1.25rem;">
+    <div class="mng-callout">
         <strong>Scheduled for publication</strong> at <span class="muted"><?= e(tzdate('Y-m-d H:i', (string) $gallery['published_at'])) ?></span> (site time).
         This gallery is hidden from the public site until that moment, and its recommended X / Reddit posts are scheduled for the same time.
-        <form class="inline" method="post" action="<?= url('/admin/galleries/' . (int) $gallery['id'] . '/publish-now') ?>" style="margin-top:.6rem;">
+        <form class="inline mng-mt-6" method="post" action="<?= url('/admin/galleries/' . (int) $gallery['id'] . '/publish-now') ?>" >
             <?= csrf_field() ?>
             <button type="submit" class="btn btn-sm">Publish now</button>
         </form>
@@ -18,7 +18,7 @@
     <?= csrf_field() ?>
     <input type="hidden" name="title" value="<?= e($gallery['title']) ?>">
     <input type="hidden" name="description" value="<?= e($gallery['description'] ?? '') ?>">
-    <label class="type-switch" style="margin-bottom: var(--spacing-sm);">
+    <label class="type-switch mng-mb-sm" >
         <span>Gallery type</span>
         <input type="hidden" name="type" value="images">
         <input type="checkbox" name="type" value="videos"<?= ($gallery['type'] ?? 'images') === 'videos' ? ' checked' : '' ?> aria-label="Toggle video gallery">
@@ -28,7 +28,7 @@
     <?php $manageNsfw = (int) ($gallery['is_nsfw'] ?? 1) === 1; ?>
     <?php $manageFanart = (int) ($gallery['is_fanart'] ?? 0) === 1; ?>
     <?php $manageXxx = (int) ($gallery['is_xxx'] ?? 0) === 1; ?>
-    <p class="muted" style="margin-top: var(--spacing-sm);">
+    <p class="muted mng-mt-sm" >
         <label>Content rating</label><br>
         <label class="chip <?= !$manageNsfw ? 'active' : '' ?>">
             <input type="radio" name="is_nsfw" value="0" <?= !$manageNsfw ? 'checked' : '' ?>>
@@ -42,7 +42,7 @@
     </p>
     <?php /* The two tracking labels sit with the rating. The hidden 0 travels
         with each box so an unticked box clears the flag. */ ?>
-    <p class="muted" style="margin-top: var(--spacing-sm);">
+    <p class="muted mng-mt-sm" >
         <label>Content flags</label><br>
         <label class="chip">
             <input type="hidden" name="is_fanart" value="0">
@@ -56,7 +56,7 @@
         </label>
         <span class="muted">AI marks a set made with an image model. XXX marks an explicit set and always forces the adult rating.</span>
     </p>
-    <p class="muted" style="margin-top: var(--spacing-sm);">
+    <p class="muted mng-mt-sm" >
         <label for="manage-min-level">Membership level required to view</label>
         <select name="min_level" id="manage-min-level">
             <option value="0"<?= (int) ($gallery['min_level'] ?? 0) === 0 ? ' selected' : '' ?>>Level 0 — Free for all registered users</option>
@@ -78,7 +78,7 @@
     </p>
     <p>
         <label for="manage-tags">Tags</label>
-        <input type="text" name="tags" id="manage-tags" value="<?= e($tagValue ?? '') ?>" placeholder="comma, separated, tags" style="min-width:280px;">
+        <input type="text" name="tags" id="manage-tags" value="<?= e($tagValue ?? '') ?>" placeholder="comma, separated, tags" class="mng-minw-280">
     </p>
     <p>
         <label><input type="hidden" name="is_test" value="0"><input type="checkbox" name="is_test" value="1" <?= !empty($gallery['is_test']) ? 'checked' : '' ?>> Test gallery (do not announce it)</label>
@@ -92,7 +92,7 @@
     </p>
     <p>
         <label for="manage-allowed-users">Allowed users</label>
-        <select name="allowed_users[]" id="manage-allowed-users" multiple size="6" style="min-width:280px;">
+        <select name="allowed_users[]" id="manage-allowed-users" multiple size="6" class="mng-minw-280">
             <?php foreach (($accessUsers ?? []) as $accessUser): ?>
                 <option value="<?= (int) $accessUser['id'] ?>"<?= in_array((int) $accessUser['id'], $allowedIds, true) ? ' selected' : '' ?>><?= e($accessUser['email']) ?></option>
             <?php endforeach; ?>
@@ -128,9 +128,9 @@
 <?php if (!empty($suggestions) || (($suggestionJob['status'] ?? '') === 'error') || (($suggestionJob['status'] ?? '') === 'queued') || (($suggestionJob['status'] ?? '') === 'running')): ?>
 <h2 class="u-mt-15">AI Suggestions</h2>
 <?php if (($suggestionJob['status'] ?? '') === 'error'): ?>
-    <p class="muted" style="color:var(--adm-err);">
+    <p class="muted is-err" >
         Last analysis failed: <?= e($suggestionJob['error'] ?? 'unknown error') ?>
-        <form class="inline" method="post" action="<?= url('/admin/category-suggestions/reanalyze') ?>" style="display:inline;margin-left:.5rem;">
+        <form class="inline mng-inline-ml" method="post" action="<?= url('/admin/category-suggestions/reanalyze') ?>" >
             <?= csrf_field() ?>
             <input type="hidden" name="gallery_id" value="<?= (int) $gallery['id'] ?>">
             <button type="submit" class="btn btn-sm">Retry</button>
@@ -144,10 +144,10 @@
     <p class="muted">The AI reviewed this gallery's media and proposes these categories. Accept to add them (your current categories are kept), dismiss to ignore.</p>
     <div class="chips">
         <?php foreach ($suggestions as $suggestion): ?>
-            <span class="chip" style="display:inline-flex;align-items:center;gap:.4rem;">
+            <span class="chip mng-inline-flex" >
                 <?= e($suggestion['category_name']) ?>
                 <?php if ($suggestion['confidence'] !== null): ?>
-                    <span class="muted" style="font-size:.8em;"><?= (int) round((float) $suggestion['confidence'] * 100) ?>%</span>
+                    <span class="muted mng-80em" ><?= (int) round((float) $suggestion['confidence'] * 100) ?>%</span>
                 <?php endif; ?>
                 <?php if (($suggestion['source'] ?? 'model') === 'retrieved'): ?>
                     <span class="muted u-fs-085" title="Not proposed by the model: it comes from the editor's own tags on similar galleries.">from similar galleries</span>
@@ -155,12 +155,12 @@
                 <?php if (!empty($suggestion['the_usually_removed'])): ?>
                     <span class="muted u-fs-085" title="The editor has removed this category before.">the editor removes this</span>
                 <?php endif; ?>
-                <form class="inline" method="post" action="<?= url('/admin/category-suggestions/accept') ?>" style="display:inline;">
+                <form class="inline mng-inline" method="post" action="<?= url('/admin/category-suggestions/accept') ?>" >
                     <?= csrf_field() ?>
                     <input type="hidden" name="id" value="<?= (int) $suggestion['id'] ?>">
                     <button type="submit" class="btn btn-sm" title="Accept suggestion" aria-label="Accept <?= e($suggestion['category_name']) ?>">✓</button>
                 </form>
-                <form class="inline" method="post" action="<?= url('/admin/category-suggestions/dismiss') ?>" style="display:inline;">
+                <form class="inline mng-inline" method="post" action="<?= url('/admin/category-suggestions/dismiss') ?>" >
                     <?= csrf_field() ?>
                     <input type="hidden" name="id" value="<?= (int) $suggestion['id'] ?>">
                     <button type="submit" class="btn btn-sm" title="Dismiss suggestion" aria-label="Dismiss <?= e($suggestion['category_name']) ?>">✕</button>
@@ -168,7 +168,7 @@
             </span>
         <?php endforeach; ?>
     </div>
-    <form class="inline" method="post" action="<?= url('/admin/category-suggestions/accept-all') ?>" style="margin-top:.6rem;">
+    <form class="inline mng-mt-6" method="post" action="<?= url('/admin/category-suggestions/accept-all') ?>" >
         <?= csrf_field() ?>
         <input type="hidden" name="gallery_id" value="<?= (int) $gallery['id'] ?>">
         <button type="submit" class="btn btn-sm">Accept all</button>
@@ -182,9 +182,9 @@
 <?php if (!empty($descriptionSuggestion) || in_array(($descriptionJob['status'] ?? ''), ['error', 'queued', 'running'], true)): ?>
 <h2 class="u-mt-15">AI Description</h2>
 <?php if (($descriptionJob['status'] ?? '') === 'error'): ?>
-    <p class="muted" style="color:var(--adm-err);">
+    <p class="muted is-err" >
         Last description attempt failed: <?= e($descriptionJob['error'] ?? 'unknown error') ?>
-        <form class="inline" method="post" action="<?= url('/admin/description-suggestions/reanalyze') ?>" style="display:inline;margin-left:.5rem;">
+        <form class="inline mng-inline-ml" method="post" action="<?= url('/admin/description-suggestions/reanalyze') ?>" >
             <?= csrf_field() ?>
             <input type="hidden" name="gallery_id" value="<?= (int) $gallery['id'] ?>">
             <button type="submit" class="btn btn-sm">Retry</button>
@@ -200,16 +200,16 @@
         <?= csrf_field() ?>
         <input type="hidden" name="id" value="<?= (int) $descriptionSuggestion['id'] ?>">
         <textarea class="u-w-full" name="text" rows="2" maxlength="600" aria-label="Proposed description"><?= e((string) $descriptionSuggestion['description']) ?></textarea>
-        <div style="margin-top:.5rem;display:flex;gap:.5rem;flex-wrap:wrap;">
+        <div class="mng-row">
             <button type="submit" class="btn btn-sm">Accept description</button>
         </div>
     </form>
-    <form class="inline" method="post" action="<?= url('/admin/description-suggestions/dismiss') ?>" style="margin-top:.5rem;">
+    <form class="inline mng-mt-xs" method="post" action="<?= url('/admin/description-suggestions/dismiss') ?>" >
         <?= csrf_field() ?>
         <input type="hidden" name="id" value="<?= (int) $descriptionSuggestion['id'] ?>">
         <button type="submit" class="btn btn-sm btn-outline">Dismiss ✕</button>
     </form>
-    <form class="inline" method="post" action="<?= url('/admin/description-suggestions/reanalyze') ?>" style="margin-top:.5rem;margin-left:.5rem;">
+    <form class="inline mng-mt-xs mng-ml-xs" method="post" action="<?= url('/admin/description-suggestions/reanalyze') ?>" >
         <?= csrf_field() ?>
         <input type="hidden" name="gallery_id" value="<?= (int) $gallery['id'] ?>">
         <button type="submit" class="btn btn-sm btn-outline">Regenerate</button>
@@ -313,7 +313,7 @@ require __DIR__ . '/partials/upload_client.php';
             </span>
             <button type="submit" name="direction" value="left" class="btn btn-sm" disabled data-bulk-rotate>&larr; Rotate left</button>
             <button type="submit" name="direction" value="right" class="btn btn-sm" disabled data-bulk-rotate>Rotate right &rarr;</button>
-            <input type="text" name="caption" placeholder="Caption for selected…" style="max-width:170px;" disabled data-bulk-caption-input>
+            <input type="text" name="caption" placeholder="Caption for selected…" class="mng-maxw-170" disabled data-bulk-caption-input>
             <button type="submit" class="btn btn-sm btn-outline" formaction="<?= url('/admin/galleries/' . (int) $gallery['id'] . '/photos/bulk-caption') ?>" disabled data-bulk-caption>Set caption</button>
             <button type="submit" class="btn btn-sm btn-danger" formaction="<?= url('/admin/galleries/' . (int) $gallery['id'] . '/photos/bulk-delete') ?>" disabled data-bulk-delete data-confirm="Remove the selected photos from this gallery? Files are deleted only if no other gallery uses them.">Delete selected</button>
             <?php // Watermark uses the theme title image, bottom-right at 20% opacity; the preview opens before anything runs. ?>
@@ -765,17 +765,17 @@ require __DIR__ . '/partials/upload_client.php';
 </script>
 
 <?php // Collapsible gallery queue: galleries waiting for a future publish moment. ?>
-<details style="margin-top:1.5rem;border:1px solid var(--card-border,#ddd);border-radius:var(--card-radius,8px);padding:1.25rem;background:var(--card-bg,#fff);">
-    <summary style="cursor:pointer;font-weight:600;">Gallery queue (<?= count($queuedGalleries ?? []) ?>)</summary>
+<details class="mng-card">
+    <summary class="mng-check">Gallery queue (<?= count($queuedGalleries ?? []) ?>)</summary>
     <?php if (empty($queuedGalleries)): ?>
         <p class="muted u-mt-075">No galleries are scheduled for a future publication.</p>
     <?php else: ?>
-        <table style="width:100%;border-collapse:collapse;margin-top:.75rem;">
+        <table class="mng-table">
             <thead>
                 <tr>
                     <th class="u-left-pad">Gallery</th>
                     <th class="u-left-pad">Scheduled</th>
-                    <th style="text-align:right;padding:.4rem .5rem;">Action</th>
+                    <th class="mng-cell-right">Action</th>
                 </tr>
             </thead>
             <tbody>
@@ -785,7 +785,7 @@ require __DIR__ . '/partials/upload_client.php';
                             <a href="<?= url('/admin/galleries/' . (int) $queued['id']) ?>"><?= e((string) $queued['title']) ?></a>
                         </td>
                         <td class="muted u-pad-04-05"><?= e(tzdate('Y-m-d H:i', (string) $queued['published_at'])) ?></td>
-                        <td style="padding:.4rem .5rem;text-align:right;">
+                        <td class="mng-cell-right">
                             <form class="inline" method="post" action="<?= url('/admin/galleries/' . (int) $queued['id'] . '/publish-now') ?>">
                                 <?= csrf_field() ?>
                                 <button type="submit" class="btn btn-sm">Publish now</button>

@@ -1488,8 +1488,9 @@ class SmokeChecks
             // gallery list's 40: 37 became classes; the two <details> callouts
             // keep their padding because the .admin-main > * gutter rule is
             // (0,6,0) and beats any generated class, and the empty-category
-            // <option> keeps an inline colour a class cannot give it in Safari).
-            $limit = 520;
+            // <option> keeps an inline colour a class cannot give it in Safari)
+            // -> 494 (the gallery manage page's 26).
+            $limit = 494;
             $count = 0;
             $files = array_merge(glob($root . '/views/*.php') ?: [], glob($root . '/views/*/*.php') ?: []);
             foreach ($files as $file) {
