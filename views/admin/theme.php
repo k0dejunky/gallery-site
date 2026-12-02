@@ -199,15 +199,15 @@ $paletteGrid = [
                         </div>
                     </div>
                     <div class="pv-site-main">
-                        <input type="text" placeholder="Search galleries..." style="max-width: 320px;">
+                        <input type="text" placeholder="Search galleries..." class="thm-maxw-320">
                         <div style="margin: var(--spacing-sm) 0; padding: var(--card-padding); background: var(--pink-200); border-left: 4px solid var(--purple-500); border-radius: var(--border-radius-sm); font-size: var(--font-size-sm); color: var(--purple-900);">Success! Gallery created.</div>
                         <div class="pv-grid">
-                            <div class="pv-card"><div class="pv-thumb">Thumb</div><div class="pv-card-body"><h4>Gallery title</h4><p>12 photos &middot; 340 views</p><a href="#" style="font-size: var(--font-size-xs);">View details &rarr;</a></div></div>
-                            <div class="pv-card"><div class="pv-thumb">Thumb</div><div class="pv-card-body"><h4>Gallery title</h4><p>8 photos &middot; 190 views</p><a href="#" style="font-size: var(--font-size-xs);">View details &rarr;</a></div></div>
-                            <div class="pv-card"><div class="pv-thumb">Thumb</div><div class="pv-card-body"><h4>Gallery title</h4><p>21 photos &middot; 512 views</p><a href="#" style="font-size: var(--font-size-xs);">View details &rarr;</a></div></div>
+                            <div class="pv-card"><div class="pv-thumb">Thumb</div><div class="pv-card-body"><h4>Gallery title</h4><p>12 photos &middot; 340 views</p><a href="#" class="thm-xs">View details &rarr;</a></div></div>
+                            <div class="pv-card"><div class="pv-thumb">Thumb</div><div class="pv-card-body"><h4>Gallery title</h4><p>8 photos &middot; 190 views</p><a href="#" class="thm-xs">View details &rarr;</a></div></div>
+                            <div class="pv-card"><div class="pv-thumb">Thumb</div><div class="pv-card-body"><h4>Gallery title</h4><p>21 photos &middot; 512 views</p><a href="#" class="thm-xs">View details &rarr;</a></div></div>
                         </div>
                         <div class="pv-actions"><a class="btn" href="#">View Gallery</a><a class="btn btn-danger" href="#">Delete</a></div>
-                        <div style="margin-top: var(--spacing-sm); font-size: var(--font-size-xs);"><a href="#">Show more galleries</a> &middot; <a href="#">View all categories</a></div>
+                        <div class="thm-mt-sm-xs"><a href="#">Show more galleries</a> &middot; <a href="#">View all categories</a></div>
                     </div>
                 </div>
             </div>
@@ -243,8 +243,8 @@ $paletteGrid = [
                             <div class="pv-promo-card"><strong>Summer upgrade offer</strong><span class="pv-promo-code">SALE-A1B2C3</span><small>20% off · Applies to Gold</small></div>
                             <div class="pv-promo-card"><strong>Welcome discount</strong><span class="pv-promo-code">SALE-D4E5F6</span><small>$5 off · Applies to Silver</small></div>
                         </div>
-                        <div style="margin-top: var(--spacing-sm); font-size: var(--font-size-xs);"><a href="#">View all galleries</a> &middot; <a href="#">Manage categories</a></div>
-                        <div style="margin-top: var(--spacing-xs);"><span class="chip active" style="font-size:var(--font-size-xs)">Active filter</span> <span class="chip filter-inactive" style="font-size:var(--font-size-xs)">Inactive filter</span></div>
+                        <div class="thm-mt-sm-xs"><a href="#">View all galleries</a> &middot; <a href="#">Manage categories</a></div>
+                        <div class="thm-mt-xxs"><span class="chip active thm-xs" >Active filter</span> <span class="chip filter-inactive thm-xs" >Inactive filter</span></div>
                         <div class="pv-actions"><a class="btn" href="#">Create Gallery</a><a class="btn btn-outline" href="#">Manage Users</a></div>
                     </div>
                     </div>
@@ -300,7 +300,7 @@ $paletteGrid = [
                     <?php foreach ($paletteSections as $secName => $secKeys): ?>
                         <details class="theme-palette">
                             <summary><h2><?= e($secName) ?></h2></summary>
-                            <div class="theme-grid"<?= in_array($secName, ['Button colors', 'Sidebar colors', 'Gallery card colors']) ? ' style="grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));"' : '' ?>>
+                            <div class="theme-grid<?= in_array($secName, ['Button colors', 'Sidebar colors', 'Gallery card colors']) ? ' thm-grid' : '' ?>">
                                 <?php foreach ($secKeys as $key): ?>
                                     <div class="theme-swatch">
                                          <span class="theme-name"><?= e($key) ?></span>
@@ -336,7 +336,7 @@ $paletteGrid = [
                                                      <button type="button" class="cpick-cancel" data-cpick-cancel>Cancel</button>
                                                  </div>
                                                 <button type="button" class="cpick-palette-toggle" data-cpick-toggle>Quick palette</button>
-                                                <div class="cpick-palette" data-cpick-palette style="display:none">
+                                                <div class="cpick-palette thm-hidden" data-cpick-palette >
                                                     <?php foreach ($paletteGrid as $c): ?>
                                                         <button type="button" class="cpick-opt<?= ($palette[$key] ?? '') === $c ? ' selected' : '' ?>" data-hex="<?= e($c) ?>" style="background:<?= e($c) ?>" title="<?= e($c) ?>"></button>
                                                     <?php endforeach; ?>
@@ -352,25 +352,25 @@ $paletteGrid = [
 
                     <details class="theme-palette">
                         <summary><h2>Title image</h2></summary>
-                        <div style="padding: var(--spacing-md);">
-                            <p style="margin: 0 0 var(--spacing-sm); font-size: var(--font-size-sm); color: var(--purple-700);">Replace the header title image shown on all site and admin pages.</p>
+                        <div class="thm-pad">
+                            <p class="thm-note">Replace the header title image shown on all site and admin pages.</p>
                             <?php
                             $currentTitleImage = \App\Models\Theme::titleImage($scope);
                             $isDefault = $currentTitleImage === '/assets/images/AmethystTitleImage.png';
                             ?>
-                            <div style="display: flex; align-items: center; gap: var(--spacing-md); margin-bottom: var(--spacing-sm);">
+                            <div class="thm-row">
                                 <img src="<?= e(\App\Models\Theme::titleImageUrl($scope)) ?>" alt="Current title image" style="max-height: 60px; background: var(--pink-200); padding: var(--spacing-xs) var(--spacing-sm); border-radius: var(--border-radius);">
                                 <div>
-                                    <div style="font-size: var(--font-size-xs); color: var(--purple-700);"><?= $isDefault ? 'Default image' : e($currentTitleImage) ?></div>
+                                    <div class="thm-xs-purple"><?= $isDefault ? 'Default image' : e($currentTitleImage) ?></div>
                                     <?php if (!$isDefault): ?>
-                                        <label style="display: inline-flex; align-items: center; gap: var(--spacing-xs); margin-top: var(--spacing-xs); font-size: var(--font-size-xs); color: var(--purple-700); cursor: pointer;">
+                                        <label class="thm-check">
                                             <input type="checkbox" name="reset_title_image" value="1"> Reset to default
                                         </label>
                                     <?php endif; ?>
                                 </div>
                             </div>
-                            <label style="display: block; font-size: var(--font-size-sm); color: var(--purple-700);">Upload new image
-                                <input type="file" name="title_image" accept="image/*" style="display: block; margin-top: var(--spacing-xs);">
+                            <label class="thm-label">Upload new image
+                                <input type="file" name="title_image" accept="image/*" class="thm-block-mt">
                             </label>
                         </div>
                     </details>
@@ -382,12 +382,12 @@ $paletteGrid = [
         <details class="theme-palette" data-saved-themes>
             <summary><h2>Saved Themes</h2></summary>
             <div class="presets-section">
-                <div class="presets-actions" style="display: flex; gap: var(--spacing-sm); flex-wrap: wrap; margin-bottom: var(--spacing-md);">
+                <div class="presets-actions thm-actions" >
                     <button type="button" class="btn btn-outline" id="theme-reset-colors">Reset colors</button>
                     <button type="button" class="btn btn-outline" id="theme-reset-layout">Reset layout</button>
                     <button type="button" class="btn" id="theme-save-btn">Save Theme</button>
                 </div>
-                <div id="preset-save-form" data-action="<?= url('/admin/theme/presets/save') ?>" style="margin-bottom: var(--spacing-sm);">
+                <div id="preset-save-form" data-action="<?= url('/admin/theme/presets/save') ?>" class="thm-mb">
                     <?= csrf_field() ?>
                     <input type="hidden" name="scope" value="site">
                     <div class="presets-save">

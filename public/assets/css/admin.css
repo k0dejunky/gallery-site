@@ -4058,3 +4058,21 @@ th.adm-inline-pending {
 .admin-theme .admin-main .mng-check { cursor:pointer;font-weight:600; }
 .admin-theme .admin-main .mng-table { width:100%;border-collapse:collapse;margin-top:.75rem; }
 .admin-theme .admin-main .mng-cell-right { text-align:right;padding:.4rem .5rem; }
+
+/* ---------- Theme editor ------------------------------------------------
+   views/admin/theme.php carried 25 style attributes; 16 became these classes. The two border-radius ones stay inline (the member radius token is undefined on admin pages, and a class may not carry it), and the three palette swatches stay inline because their colour is a PHP value - they move to a nonced <style> in the final phase. */
+.admin-theme .admin-main .thm-xs { font-size: var(--font-size-xs); }
+.admin-theme .admin-main .thm-mt-sm-xs { margin-top: var(--spacing-sm); font-size: var(--font-size-xs); }
+.admin-theme .admin-main .thm-maxw-320 { max-width: 320px; }
+.admin-theme .admin-main .thm-mt-xxs { margin-top: var(--spacing-xs); }
+.admin-theme .admin-main .thm-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.admin-theme .admin-main .thm-hidden { display:none }
+.admin-theme .admin-main .thm-pad { padding: var(--spacing-md); }
+.admin-theme .admin-main .thm-note { margin: 0 0 var(--spacing-sm); font-size: var(--font-size-sm); color: var(--purple-700); }
+.admin-theme .admin-main .thm-row { display: flex; align-items: center; gap: var(--spacing-md); margin-bottom: var(--spacing-sm); }
+.admin-theme .admin-main .thm-xs-purple { font-size: var(--font-size-xs); color: var(--purple-700); }
+.admin-theme .admin-main .thm-check { display: inline-flex; align-items: center; gap: var(--spacing-xs); margin-top: var(--spacing-xs); font-size: var(--font-size-xs); color: var(--purple-700); cursor: pointer; }
+.admin-theme .admin-main .thm-label { display: block; font-size: var(--font-size-sm); color: var(--purple-700); }
+.admin-theme .admin-main .thm-block-mt { display: block; margin-top: var(--spacing-xs); }
+.admin-theme .admin-main .thm-actions { display: flex; gap: var(--spacing-sm); flex-wrap: wrap; margin-bottom: var(--spacing-md); }
+.admin-theme .admin-main .thm-mb { margin-bottom: var(--spacing-sm); }
