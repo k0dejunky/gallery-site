@@ -4197,3 +4197,28 @@ th.adm-inline-pending {
 .admin-theme .admin-main .ds-note { margin:.5rem 0 0;font-size:.85em; }
 .admin-theme .admin-main .ds-foot { display:flex;gap:.6rem;align-items:center;margin-top:1rem; }
 .admin-theme .admin-main .ds-tile-err { border-color:var(--adm-err); }
+
+/* ---------- Subscriptions -----------------------------------------------
+   views/admin/subscriptions.php carried 13 style attributes; they become these classes. */
+.admin-theme .admin-main .sub-mb-sm { margin-bottom:.5rem; }
+.admin-theme .admin-main .sub-nowrap { white-space:nowrap; }
+.admin-theme .admin-main .sub-w-5 { width:5rem; }
+.admin-theme .admin-main .sub-row-bad { background:rgba(220,38,38,.08); }
+.admin-theme .admin-main .sub-row { display:flex;gap:.5rem;align-items:center;flex-wrap:wrap; }
+.admin-theme .admin-main .sub-row-mb { display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-bottom:.5rem; }
+.admin-theme .admin-main .sub-w-45 { width:4.5rem; }
+.admin-theme .admin-main .sub-break { word-break:break-all; }
+.admin-theme .admin-main .sub-mt-3 { margin-top:.3rem; }
+.admin-theme .admin-main .sub-75 { font-size:.75rem; }
+
+/* ---------- Operator tokens ---------------------------------------------
+   views/admin/operator_tokens.php carried 12 style attributes; 11 become these classes. The token code box keeps its inline style: it carries the member radius token, which an admin rule may not use. */
+.admin-theme .admin-main .ot-m0 { margin:0; }
+.admin-theme .admin-main .ot-mb { margin:0 0 .5rem; }
+.admin-theme .admin-main .ot-bar { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.75rem; }
+.admin-theme .admin-main .ot-brand { border-color:currentColor;margin-top:.75rem; } /* --brand was never defined, so the old inline declaration was invalid at
+   computed-value time and the property fell back to its initial value
+   (currentColor). Spelling it out keeps the pixels and passes the guard. */
+.admin-theme .admin-main .ot-row { display:flex;gap:.5rem;align-items:center;flex-wrap:wrap; }
+.admin-theme .admin-main .ot-mt-md { margin-top:.75rem; }
+.admin-theme .admin-main .ot-flex-190 { flex:0 1 190px; }

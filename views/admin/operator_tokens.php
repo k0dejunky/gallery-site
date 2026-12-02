@@ -15,7 +15,7 @@ $title = 'Operator app';
 $sectionHub = 'chat'; require __DIR__ . '/partials/section_tabs.php';
 ?>
 
-<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.75rem;">
+<div class="ot-bar">
     <h2 class="adm-h1">Operator app</h2>
     <a class="btn btn-sm btn-outline" href="<?= url('/admin/chat') ?>">&larr; Back to chat</a>
 </div>
@@ -31,7 +31,7 @@ $sectionHub = 'chat'; require __DIR__ . '/partials/section_tabs.php';
     </div>
 
     <div class="sys-card">
-        <p style="margin:0;">
+        <p class="ot-m0">
             <strong>What to do:</strong>
             create a token here, copy it, then in the app open <strong>Settings &rarr; Server
             address + Operator token</strong> and paste it in.
@@ -44,13 +44,13 @@ $sectionHub = 'chat'; require __DIR__ . '/partials/section_tabs.php';
     </div>
 
     <?php if (!empty($newToken)): ?>
-        <div class="sys-card" style="border-color:var(--brand);margin-top:.75rem;">
-            <h3 style="margin:0 0 .5rem;">Copy this token now - it is shown only once</h3>
-            <p class="muted" style="margin:0 0 .5rem;">
+        <div class="sys-card ot-brand" >
+            <h3 class="ot-mb">Copy this token now - it is shown only once</h3>
+            <p class="muted ot-mb" >
                 Sign the operator app in with this token, on this device or any other.
                 Only its hash is stored, so it cannot be shown again.
             </p>
-            <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">
+            <div class="ot-row">
                 <code id="operator-token-value"
                       style="font-size:1rem;word-break:break-all;user-select:all;background:var(--card-bg);padding:.5rem .75rem;border-radius:var(--border-radius);"><?= e((string) $newToken['raw']) ?></code>
                 <button type="button" class="btn btn-sm" data-copy="operator-token-value">Copy</button>
@@ -58,14 +58,14 @@ $sectionHub = 'chat'; require __DIR__ . '/partials/section_tabs.php';
         </div>
     <?php endif; ?>
 
-    <div class="sys-card" style="margin-top:.75rem;">
+    <div class="sys-card ot-mt-md" >
         <form class="adm-inline-form" method="post" action="<?= url('/admin/operator-tokens/create') ?>">
             <?= csrf_field() ?>
             <label class="adm-field">
                 <span>Device label</span>
                 <input type="text" name="label" placeholder="e.g. Operator phone" required>
             </label>
-            <label class="adm-field" style="flex:0 1 190px;">
+            <label class="adm-field ot-flex-190" >
                 <span>Expires in days (0 = never)</span>
                 <input type="number" name="expires_days" min="0" max="3650" value="0">
             </label>
@@ -119,17 +119,17 @@ $sectionHub = 'chat'; require __DIR__ . '/partials/section_tabs.php';
 
     <div class="sys-card">
         <?php if (!empty($latestApk['file'])): ?>
-            <p style="margin:0 0 .5rem;">
+            <p class="ot-mb">
                 Published build: <strong>v<?= e((string) $latestApk['version']) ?></strong>
                 &middot;
                 <a class="btn btn-sm btn-outline" href="<?= url('/assets/apk/' . e((string) $latestApk['file'])) ?>" download>Download the APK</a>
             </p>
-            <p class="muted" style="margin:0;">
+            <p class="muted ot-m0" >
                 The app checks for a new build on its own and offers it in the inbox - nothing to
                 do but tap <strong>Install</strong> (and allow the install once, if the phone asks).
             </p>
         <?php else: ?>
-            <p class="muted" style="margin:0;">No build has been published yet.</p>
+            <p class="muted ot-m0" >No build has been published yet.</p>
         <?php endif; ?>
     </div>
 </section>

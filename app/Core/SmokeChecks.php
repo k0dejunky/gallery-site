@@ -1499,8 +1499,10 @@ class SmokeChecks
             // reason) -> 377 (the emailer's 18 and the user detail page's 18;
             // two more <td>s keep text-align inline) -> 344 (the two AI review
             // queues, 17 + 16; their error border is a PHP-chosen class, and each
-            // proposal card keeps padding:1rem inline - the gutter rule again).
-            $limit = 346;
+            // proposal card keeps padding:1rem inline - the gutter rule again)
+            // -> 323 (subscriptions 13 and the operator tokens page 12; the
+            // token box keeps its inline radius).
+            $limit = 323;
             $count = 0;
             $files = array_merge(glob($root . '/views/*.php') ?: [], glob($root . '/views/*/*.php') ?: []);
             foreach ($files as $file) {

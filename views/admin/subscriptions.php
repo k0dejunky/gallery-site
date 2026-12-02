@@ -4,7 +4,7 @@
 <?php if (!empty($reconciliation)): ?>
 <h2>Needs Attention — Pending Biller Signups</h2>
 <p class="muted">Checkouts that reached a payment processor but were never confirmed by its postback. PayPal rows are auto-checked against PayPal by the scheduled reconciler; approve after verifying the payment in the biller's admin, or cancel to release the member.</p>
-<form method="post" action="<?= url('/admin/system/paypal-reconcile') ?>" class="inline" style="margin-bottom:.5rem;">
+<form method="post" action="<?= url('/admin/system/paypal-reconcile') ?>" class="inline sub-mb-sm" >
     <?= csrf_field() ?>
     <button type="submit" class="btn btn-sm">Run PayPal reconciliation now</button>
 </form>
@@ -21,7 +21,7 @@
             <td><?= e((string) $rec['plan_name']) ?> ($<?= number_format((float) $rec['price'], 2) ?>)</td>
             <td><?= !empty($rec['processor_name']) ? e($rec['processor_name']) : '—' ?></td>
             <td><code><?= e((string) ($rec['transaction_ref'] ?? '')) ?></code></td>
-            <td style="white-space:nowrap;">
+            <td class="sub-nowrap">
                 <form class="inline" method="post" action="<?= url('/admin/subscriptions/' . (int) $rec['id'] . '/approve') ?>"
                       data-confirm="Mark this signup as paid and activate the membership?">
                     <?= csrf_field() ?><button type="submit" class="btn btn-sm">Approve</button>
@@ -54,7 +54,7 @@
 </form>
 
 <h2 class="u-mt-1">Free Trial</h2>
-<form method="post" action="<?= url('/admin/subscriptions/trial') ?>" style="margin-bottom:.5rem;">
+<form method="post" action="<?= url('/admin/subscriptions/trial') ?>" class="sub-mb-sm">
     <?= csrf_field() ?>
     <p>
         <input type="email" name="user_email" placeholder="User email" required>
@@ -62,16 +62,16 @@
         <span class="muted u-fs-085">One trial per user; rejected if they are already a member.</span>
     </p>
 </form>
-<form method="post" action="<?= url('/admin/subscriptions/trial/settings') ?>" style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">
+<form method="post" action="<?= url('/admin/subscriptions/trial/settings') ?>" class="sub-row">
     <?= csrf_field() ?>
     <label class="muted u-fs-09">Trial length (days)</label>
-    <input type="number" name="trial_days" min="1" max="90" value="<?= (int) \App\Models\SiteConfig::trialDays() ?>" style="width:5rem;">
+    <input type="number" name="trial_days" min="1" max="90" value="<?= (int) \App\Models\SiteConfig::trialDays() ?>" class="sub-w-5">
     <button type="submit" class="btn btn-sm btn-outline">Save</button>
 </form>
 
 <h2 class="u-mt-1">Trial Links</h2>
 <p class="muted">Create a shareable link that grants a free trial at a chosen membership level for a chosen number of days, up to a signup quota. Share the link with prospective members; each account can only redeem one trial ever.</p>
-<form method="post" action="<?= url('/admin/trial-links') ?>" style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-bottom:.5rem;">
+<form method="post" action="<?= url('/admin/trial-links') ?>" class="sub-row-mb">
     <?= csrf_field() ?>
     <select name="trial_level">
         <option value="1">Silver</option>
@@ -79,9 +79,9 @@
         <option value="3">Platinum</option>
     </select>
     <label class="muted u-fs-09">Days</label>
-    <input type="number" name="trial_days" min="1" max="90" value="3" style="width:4.5rem;">
+    <input type="number" name="trial_days" min="1" max="90" value="3" class="sub-w-45">
     <label class="muted u-fs-09">Max signups</label>
-    <input type="number" name="max_uses" min="1" max="10000" value="1" style="width:5rem;">
+    <input type="number" name="max_uses" min="1" max="10000" value="1" class="sub-w-5">
     <button type="submit" class="btn btn-sm">Create link</button>
 </form>
 <?php if (!empty($trialLinks)): ?>
@@ -92,9 +92,9 @@
         <?php $linkUrl = absolute_url('/signup/' . rawurlencode($tl['code'])); ?>
         <tr>
             <td>
-                <a href="<?= e($linkUrl) ?>" target="_blank" rel="noopener" style="word-break:break-all;"><code class="u-fs-08"><?= e($linkUrl) ?></code></a>
-                <div style="margin-top:.3rem;">
-                    <button type="button" class="btn btn-sm btn-outline" style="font-size:.75rem;" data-action="copyLinkValue" data-arg="<?= e($linkUrl) ?>">Copy link</button>
+                <a href="<?= e($linkUrl) ?>" target="_blank" rel="noopener" class="sub-break"><code class="u-fs-08"><?= e($linkUrl) ?></code></a>
+                <div class="sub-mt-3">
+                    <button type="button" class="btn btn-sm btn-outline sub-75"  data-action="copyLinkValue" data-arg="<?= e($linkUrl) ?>">Copy link</button>
                 </div>
             </td>
             <td><?= e(\App\Models\TrialLink::levelLabel((int) $tl['level'])) ?></td>
@@ -102,7 +102,7 @@
             <td><?= (int) $tl['used_count'] ?> / <?= (int) $tl['max_uses'] ?></td>
             <td><?= (int) $tl['enabled'] ? '<span class="pill pill-ok">Enabled</span>' : '<span class="pill">Disabled</span>' ?></td>
             <td><?= e((string) ($tl['created_by_email'] ?? '')) ?><br><small class="muted"><?= e(tzdate('Y-m-d H:i', $tl['created_at'])) ?></small></td>
-            <td style="white-space:nowrap;">
+            <td class="sub-nowrap">
                 <form class="inline" method="post" action="<?= url('/admin/trial-links/' . (int) $tl['id'] . '/toggle') ?>">
                     <?= csrf_field() ?><button type="submit" class="btn btn-sm btn-outline"><?= (int) $tl['enabled'] ? 'Disable' : 'Enable' ?></button>
                 </form>
