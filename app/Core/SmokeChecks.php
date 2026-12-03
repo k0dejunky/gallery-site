@@ -9374,6 +9374,36 @@ class SmokeChecks
                 ? $ok('parts are pruned only with a configured, successful sync')
                 : $bad('gallery_backup.php prune guard: ' . implode('; ', $missing));
         });
+        $add('smoke.backup.drill_keeps_the_shared_rclone_config', 'Smoke · Backup', 'The root-run restore drill cannot chown the rclone config away from the backup', static function () use ($root, $read, $ok, $bad): array {
+            // 2026-12-01: the weekly drill (cron, root) ran `rclone check`,
+            // rclone persisted a refreshed OAuth token by rewriting
+            // /var/www/.config/rclone/rclone.conf as root:www-data 0600, and
+            // the monthly www-data backup could no longer read its own
+            // offsite config. The drill must work on a COPY.
+            $d = (string) $read("$root/scripts/restore-drill.sh");
+            $missing = [];
+            if (strpos($d, 'SHARED_CONF=${RCLONE_CONFIG:-/var/www/.config/rclone/rclone.conf}') === false) {
+                $missing[] = 'the shared config path is not named';
+            }
+            if (strpos($d, 'mktemp') === false || strpos($d, 'cp "$SHARED_CONF" "$RCLONE_CONFIG"') === false) {
+                $missing[] = 'the drill does not copy the config to a private file';
+            }
+            if (strpos($d, 'export RCLONE_CONFIG=${RCLONE_CONFIG:-/var/www/.config/rclone/rclone.conf}') !== false) {
+                $missing[] = 'the drill still exports the SHARED config to rclone';
+            }
+            // The archive is ~60 GB on a box that cannot hold a second copy:
+            // the drill must stream the parts through tar, never cat them
+            // into a concatenated file in /tmp.
+            if (strpos($d, 'cat "$ARCHIVE".part-* | tar -tzf -') === false) {
+                $missing[] = 'the parts are not streamed through tar';
+            }
+            if (preg_match('/cat "\$ARCHIVE"\.part-\* *> */', $d) === 1) {
+                $missing[] = 'the drill writes a concatenated archive copy (needs the archive size again on disk)';
+            }
+            return $missing === []
+                ? $ok('the drill uses a private config copy; a root token refresh cannot re-own the backup config')
+                : $bad('restore-drill.sh: ' . implode('; ', $missing));
+        });
         $add('smoke.health.backup_detail', 'Smoke · API health', 'Health reports archive + failure ages for the (monthly) media backup', static function () use ($root, $read, $ok, $bad): array {
             $h = $read("$root/app/Controllers/HealthController.php");
             return strpos($h, "'last_archive_age_sec'") !== false

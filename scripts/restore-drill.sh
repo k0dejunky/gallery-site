@@ -19,7 +19,6 @@ LOCAL_DIR="$ROOT/storage/backups"
 DRILL_DIR=/tmp/restore-drill
 STATUS="$LOCAL_DIR/.last_drill"
 RCLONE=${RCLONE:-/usr/local/bin/rclone}
-export RCLONE_CONFIG=${RCLONE_CONFIG:-/var/www/.config/rclone/rclone.conf}
 REMOTE=gdrive:gallery-site/backups
 
 mkdir -p "$LOCAL_DIR"
@@ -31,7 +30,28 @@ write_status() { # ok file note
         "$1" "$(now)" "$2" "$(printf '%s' "$3" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()[:300]))')" \
         > "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
 }
-fail() { write_status false "${2:-}" "$1"; echo "restore-drill: FAIL - $1"; rm -rf "$DRILL_DIR"; exit 1; }
+cleanup() {
+    rm -rf "$DRILL_DIR"
+    [ -n "${RCLONE_CONFIG:-}" ] && rm -f "$RCLONE_CONFIG"
+    # Belt and braces: this drill runs as root, and rclone persists a
+    # refreshed OAuth token by REWRITING its config file. If anything ever
+    # touches the shared config, hand it back to the account the backup runs
+    # as - a root-owned 0600 rclone.conf made the 2026-12-01 upload fail.
+    [ -n "${SHARED_CONF:-}" ] && [ -f "$SHARED_CONF" ] \
+        && chown www-data:www-data "$SHARED_CONF" 2>/dev/null
+}
+trap cleanup EXIT
+fail() { write_status false "${2:-}" "$1"; echo "restore-drill: FAIL - $1"; exit 1; }
+
+# --- 0. give the drill its OWN rclone config --------------------------------
+# The drill runs as root from cron. If it used the shared file directly, the
+# token refresh would rewrite it root:www-data 0600 and the www-data backup
+# would then be unable to read it (silent sync_rc=1 for a whole month).
+SHARED_CONF=${RCLONE_CONFIG:-/var/www/.config/rclone/rclone.conf}
+RCLONE_CONFIG=$(mktemp /tmp/restore-drill-rclone.XXXXXX) || fail "could not create a private rclone config"
+cp "$SHARED_CONF" "$RCLONE_CONFIG" 2>/dev/null || fail "rclone config is unreadable at $SHARED_CONF"
+chmod 600 "$RCLONE_CONFIG"
+export RCLONE_CONFIG
 
 # --- 1. newest run stamp ----------------------------------------------------
 STAMP=$(ls "$LOCAL_DIR" 2>/dev/null | grep -oE 'gallery-backup-[0-9]{8}-[0-9]{6}' | sort -u | tail -1)
@@ -66,19 +86,25 @@ cd "$WORK" || fail "workdir vanished" "$STAMP"
 if ls "$ARCHIVE".part-* >/dev/null 2>&1; then
     [ -f "$ARCHIVE.sha256" ] || fail "split backup without .sha256 manifest" "$STAMP"
     sha256sum -c "$ARCHIVE.sha256" --quiet || fail "part checksum mismatch" "$STAMP"
-    cat "$ARCHIVE".part-* > "$DRILL_DIR/$ARCHIVE"
-    VERIFY="$DRILL_DIR/$ARCHIVE"
-elif [ -f "$ARCHIVE" ]; then
-    VERIFY="$ARCHIVE"
+    # Feed the parts as ONE contiguous gzip stream. `zcat part-*` reads every
+    # part as its own file and fails at every boundary (always, for a gzip
+    # member split across parts), and a concatenated copy needs the archive's
+    # size again on disk - the media archive is ~60 GB on a box that cannot
+    # hold two copies. So stream it through tar instead.
+    set -o pipefail
+    FILES=$(cat "$ARCHIVE".part-* | tar -tzf - | wc -l) \
+        || fail "archive unreadable (tar could not decode the parts as one gzip stream)" "$STAMP"
+    VERIFY_STREAM=1
 else
-    fail "no archive found in run" "$STAMP"
+    [ -f "$ARCHIVE" ] || fail "no archive found in run" "$STAMP"
+    tar -tzf "$ARCHIVE" >/dev/null 2>&1 || fail "archive corrupt (full gzip decode failed)" "$STAMP"
+    FILES=$(tar -tzf "$ARCHIVE" | wc -l)
+    VERIFY_STREAM=0
 fi
 
-tar -tzf "$VERIFY" >/dev/null 2>&1 || fail "archive corrupt (full gzip decode failed)" "$STAMP"
-FILES=$(tar -tzf "$VERIFY" | wc -l)
-
 ls gallery-db-*.sql.gz >/dev/null 2>&1 \
-    || tar -tzf "$VERIFY" | grep -q 'gallery-db-.*\.sql\.gz' \
+    || cat "$ARCHIVE".part-* | tar -tzf - 2>/dev/null | grep -q 'gallery-db-.*\.sql\.gz' \
+    || tar -tzf "$ARCHIVE" 2>/dev/null | grep -q 'gallery-db-.*\.sql\.gz' \
     || fail "no database dump found in run" "$STAMP"
 
 # --- 4. prove the DB dump really imports -------------------------------------
@@ -87,8 +113,16 @@ ls gallery-db-*.sql.gz >/dev/null 2>&1 \
 # tables, then drop it. This is what "the backup restores" actually means.
 DBGZ=$(ls gallery-db-*.sql.gz 2>/dev/null | head -1)
 if [ -z "$DBGZ" ]; then
-    DBGZ=$(tar -tzf "$VERIFY" | grep -oE 'gallery-db-[0-9]{8}-[0-9]{6}\.sql\.gz' | head -1)
-    tar -xzf "$VERIFY" -C "$DRILL_DIR" "$DBGZ" 2>/dev/null
+    # The member name inside the archive carries its directory, so extract
+    # by the LISTED path, then locate it on disk.
+    if [ "$VERIFY_STREAM" = 1 ]; then
+        DBPATH=$(cat "$ARCHIVE".part-* | tar -tzf - 2>/dev/null | grep -E 'gallery-db-[0-9]{8}-[0-9]{6}\.sql\.gz$' | head -1)
+        [ -n "$DBPATH" ] && cat "$ARCHIVE".part-* | tar -xzf - -C "$DRILL_DIR" "$DBPATH" 2>/dev/null
+    else
+        DBPATH=$(tar -tzf "$ARCHIVE" 2>/dev/null | grep -E 'gallery-db-[0-9]{8}-[0-9]{6}\.sql\.gz$' | head -1)
+        [ -n "$DBPATH" ] && tar -xzf "$ARCHIVE" -C "$DRILL_DIR" "$DBPATH" 2>/dev/null
+    fi
+    DBGZ=$(find "$DRILL_DIR" -name 'gallery-db-*.sql.gz' -print -quit 2>/dev/null)
 fi
 
 DBNAME="gallery_drill_$(date +%s)"
