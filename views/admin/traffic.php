@@ -155,6 +155,10 @@ $conversion = $totalVisits > 0 ? round(($totalSignups / $totalVisits) * 100, 1) 
                     $rate = $visits > 0 ? round(($signups / $visits) * 100, 1) : 0.0;
                     $share = \App\Models\Traffic::buildUrl($link['target_path'], $link['code']);
                     $rows = $linkSignups[(int) $link['id']] ?? [];
+                    // signupsByLink() caps each link's display list, so the
+                    // list length is NOT the total: $signups is the aggregate.
+                    $shown = count($rows);
+                    $truncated = $shown < $signups;
                     $dead = empty($link['active']);
                 ?>
                 <tr class="<?= $dead ? 'is-terminated' : '' ?>">
@@ -174,7 +178,7 @@ $conversion = $totalVisits > 0 ? round(($totalSignups / $totalVisits) * 100, 1) 
                         <div class="adm-actions">
                             <button type="button" class="btn btn-sm btn-outline" data-link="<?= e($share) ?>" data-action="trafficCopy" title="Copy the signed share URL">Copy</button>
                             <button type="button" class="btn btn-sm btn-outline" data-action="trafficToggleSignups" data-arg="<?= (int) $link['id'] ?>"
-                                    title="Show the signups attributed to this link">Signups<?php if ($rows !== []): ?> <span class="pill"><?= count($rows) ?></span><?php endif; ?></button>
+                                    title="Show the <?= number_format($signups) ?> signup<?= $signups === 1 ? '' : 's' ?> attributed to this link">Signups <span class="pill"><?= number_format($signups) ?></span></button>
                             <a class="btn btn-sm" href="<?= url('/admin/traffic/' . (int) $link['id']) ?>" title="Daily breakdown for this link">Detail</a>
                             <span class="adm-actions-gap"></span>
                             <form class="inline" method="post" action="<?= url('/admin/traffic/' . (int) $link['id'] . '/toggle') ?>">
@@ -196,10 +200,11 @@ $conversion = $totalVisits > 0 ? round(($totalSignups / $totalVisits) * 100, 1) 
                 <tr id="traffic-signups-<?= (int) $link['id'] ?>" style="display:none;">
                     <td colspan="7" class="tl-detail">
                         <div class="tl-detail-head">
-                            <strong><?= count($rows) ?> signup<?= count($rows) === 1 ? '' : 's' ?> from <?= e($link['code']) ?></strong>
+                            <strong><?= number_format($signups) ?> signup<?= $signups === 1 ? '' : 's' ?> from <?= e($link['code']) ?></strong>
+                            <?php if ($truncated): ?><span class="muted">Showing the newest <?= number_format($shown) ?>.</span><?php endif; ?>
                             <a href="<?= url('/admin/traffic/' . (int) $link['id']) ?>">Open full detail &rarr;</a>
                         </div>
-                        <?php if ($rows === []): ?>
+                        <?php if ($signups === 0): ?>
                             <p class="muted u-m0">No signups attributed to this link yet<?= $visits > 0 ? ' — it has ' . number_format($visits) . ' visit' . ($visits === 1 ? '' : 's') . ' but no conversions yet' : '' ?>.</p>
                         <?php else: ?>
                         <table class="tl-sub">

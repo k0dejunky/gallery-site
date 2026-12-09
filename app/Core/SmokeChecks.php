@@ -7815,6 +7815,25 @@ class SmokeChecks
                 ? $ok('expandable signup rows')
                 : $bad('traffic view must expose an inline expandable signups list per link');
         });
+        $add('smoke.traffic.signup_button_counts_all', 'Smoke · Traffic', 'The Signups button shows the real total, not the capped list', static function () use ($trafficView, $trafficShow, $traf, $ok, $bad): array {
+            // The badge used to be count($rows), but signupsByLink() caps each
+            // link's display list at 25 rows, so a link with 32 signups read
+            // "25" while the column read 32. The badge and the panel header
+            // must use the SQL aggregate; a capped list must say so.
+            $at = strpos($trafficView, 'data-action="trafficToggleSignups"');
+            $button = $at === false ? '' : substr($trafficView, $at, 400);
+            $badge = $button !== ''
+                && strpos($button, 'number_format($signups)') !== false
+                && strpos($button, 'count($rows)') === false;
+            $header = strpos($trafficView, 'number_format($signups) ?> signup') !== false;
+            $capped = strpos($trafficView, 'Showing the newest') !== false;
+            $detail = strpos($trafficShow, '$signup_total') !== false
+                && strpos($traf, "'signup_total'") !== false;
+
+            return $badge && $header && $capped && $detail
+                ? $ok('badge + header use the aggregate; capped lists are labelled')
+                : $bad('the Signups badge and panel header must use $link[\'signups\'] (the aggregate), never count($rows); a capped list must say so, and the detail page must show signup_total');
+        });
         $add('smoke.traffic.view_recent', 'Smoke · Traffic', 'Summary page lists recent signups across links', static function () use ($trafficView, $ok, $bad): array {
             // Section headings are sentence case in source and uppercased by CSS,
             // so match the words rather than one exact capitalisation.

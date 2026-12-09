@@ -4675,6 +4675,60 @@ class TestSuite
             }
         });
 
+        $add('traffic.signup_counts', 'Traffic', 'The reported signup total is the real count, not the capped list', function () {
+            try {
+                $pdo = Database::connection();
+                $own = !$pdo->inTransaction();
+                if ($own) {
+                    $pdo->beginTransaction();
+                }
+
+                try {
+                    $code   = 'probe-counts-' . bin2hex(random_bytes(4));
+                    $linkId = \App\Models\Traffic::create($code, 'Probe counts', '/signup');
+
+                    // More than the summary list's 25-row cap, so a page that
+                    // reports the list length as the total is visibly wrong.
+                    $total = 27;
+                    for ($i = 0; $i < $total; $i++) {
+                        $userId = self::scratchUserId('probe.traffic.count');
+                        Database::run('UPDATE users SET signup_source_link_id = ? WHERE id = ?', [$linkId, $userId]);
+                    }
+
+                    $aggregate = -1;
+                    foreach (\App\Models\Traffic::linksWithStats() as $candidate) {
+                        if ((int) $candidate['id'] === $linkId) {
+                            $aggregate = (int) $candidate['signups'];
+                            break;
+                        }
+                    }
+
+                    $map   = \App\Models\Traffic::signupsByLink([$linkId]);
+                    $shown = count($map[$linkId] ?? []);
+
+                    $stats = \App\Models\Traffic::linkStats($linkId);
+                    $allTime = (int) ($stats['signup_total'] ?? -1);
+                    $listed  = count($stats['signups'] ?? []);
+
+                    $pass = $aggregate === $total
+                        && $shown === 25
+                        && $allTime === $total
+                        && $listed === $total;
+
+                    return [
+                        'pass'   => $pass,
+                        'detail' => sprintf('aggregate=%d shown=%d all_time=%d listed=%d', $aggregate, $shown, $allTime, $listed),
+                    ];
+                } finally {
+                    if ($own) {
+                        $pdo->rollBack();
+                    }
+                }
+            } catch (\Throwable $ex) {
+                return ['pass' => false, 'detail' => $ex->getMessage()];
+            }
+        });
+
         // ---------------------------------------------------------------- Auto-poster
         $add('autoposter.config', 'Auto Poster', 'Auto-poster config model loads', function () {
             try {

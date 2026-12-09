@@ -44,6 +44,7 @@ function trafficCopy(el) {
 </form>
 
 <h3>Last 30 Days</h3>
+<p class="muted u-m0">Visits and signups are counted per day; the attributed-signups list below is all-time.</p>
 <?php
     $sparkline = static function (array $values, int $width = 160, int $height = 32, string $color = '#0ea5e9'): string {
         if (empty($values)) return '';
@@ -94,11 +95,18 @@ function trafficCopy(el) {
     </tbody>
 </table>
 
-<h3>Attributed Signups</h3>
-<?php if (empty($signups)): ?>
+<?php $signupTotal = (int) ($signup_total ?? count($signups)); ?>
+<h3>Attributed Signups <span class="pill"><?= number_format($signupTotal) ?></span></h3>
+<?php if ($signupTotal === 0): ?>
     <?= admin_empty('users', 'No signups attributed yet', 'Once a visitor arrives through this link and signs up, they appear here.') ?>
 <?php else: ?>
-    <p class="muted" style="margin-top:0"><?= count($signups) ?> newest attributed signup<?= count($signups) === 1 ? '' : 's' ?>.</p>
+    <p class="muted u-m0">
+        <?php if (count($signups) < $signupTotal): ?>
+            Showing the newest <?= number_format(count($signups)) ?> of <?= number_format($signupTotal) ?> all-time signups.
+        <?php else: ?>
+            <?= number_format($signupTotal) ?> attributed signup<?= $signupTotal === 1 ? '' : 's' ?> all time.
+        <?php endif; ?>
+    </p>
     <table>
         <thead>
             <tr>

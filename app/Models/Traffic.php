@@ -338,7 +338,10 @@ class Traffic
      * Everything the per-link detail page needs: daily series (last 30 days),
      * the attributed signups and the most recent visits.
      *
-     * @return array{link: array, days: array<int,array{date:string,visits:int,visitors:int,signups:int}>, signups: array, visits: array}|null
+     * `signups` is capped at 100 rows for display; `signup_total` is the real
+     * all-time count, so the page never reports the cap as the number.
+     *
+     * @return array{link: array, days: array<int,array{date:string,visits:int,visitors:int,signups:int}>, signups: array, signup_total: int, visits: array}|null
      */
     public static function linkStats(int $id): ?array
     {
@@ -400,11 +403,17 @@ class Traffic
             [$id]
         )->fetchAll();
 
+        $signupTotal = (int) Database::run(
+            'SELECT COUNT(*) FROM users WHERE signup_source_link_id = ?',
+            [$id]
+        )->fetchColumn();
+
         return [
-            'link'   => $link,
-            'days'   => $days,
-            'signups'=> $attributed,
-            'visits' => $recentVisits,
+            'link'         => $link,
+            'days'         => $days,
+            'signups'      => $attributed,
+            'signup_total' => $signupTotal,
+            'visits'       => $recentVisits,
         ];
     }
 
