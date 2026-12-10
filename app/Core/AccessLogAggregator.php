@@ -47,8 +47,9 @@ class AccessLogAggregator
     /**
      * Log files to read. Patterns are globbed so a deployment with extra vhosts
      * or extra-sites-enabled logs can add them without a code change; the
-     * default covers Debian/Ubuntu Apache (this app is the only thing on its
-     * vhost, so its combined logs are the traffic of record).
+     * default covers Debian/Ubuntu Apache. The vhost can be shared with other
+     * apps (the gallery and FetFinder share one on production), so the parser
+     * scopes each line by the app's base path rather than trusting the file.
      *
      * The trailing "*" is what makes backfills work: after logrotate the older
      * days live in access.log.1 and access.log.2.gz, so naming only the live
