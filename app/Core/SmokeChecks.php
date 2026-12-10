@@ -11056,6 +11056,68 @@ $add('smoke.ap.wall_promotion', 'Smoke · Auto Poster', 'Successful recommendati
 
             return $ok('2 days, 17 public hits (2 private dropped, 2 unparseable), 13 visits');
         });
+        $add('smoke.analytics.other_apps_are_out_of_scope', 'Smoke · Web Analytics', 'Another app on the vhost never enters the gallery report', static function () use ($ok, $bad): array {
+            $ua    = 'Mozilla/5.0 (X11; Linux x86_64) Firefox/121.0';
+            $line  = static fn (string $target, string $method = 'GET'): string => '52.10.20.30 - - [04/Oct/2026:10:00:00 +0000] "' . $method . ' ' . $target . ' HTTP/1.1" 200 100 "-" "' . $ua . '"';
+            $lines = [
+                $line('/gallery/galleries/42'),           // the app itself
+                $line('/gallery/files/a.jpg?size=web'),   // the app's asset
+                $line('/robots.txt'),                     // origin-root file mapped to the app
+                $line('/galleries/42'),                   // legacy root redirect into the app
+                $line('/fetfinder/login'),                // another app on the same vhost
+                $line('/fetfinder/live/hls/x/index.m3u8'),// its streaming traffic
+                $line('/safeword'),                       // the other app's old redirect
+                $line('/javascript/common.js'),           // distro alias, not this app
+                $line('/wp-login.php'),                   // scanner path, not this app
+            ];
+
+            $result = AccessLogParser::parse($lines, ['base_path' => '/gallery', 'timezone' => 'UTC']);
+            $hits   = (int) ($result['days']['2026-10-04']['hits'] ?? 0);
+            if ($hits !== 4) {
+                return $bad("expected 4 gallery hits, counted {$hits}");
+            }
+            $ignored = (int) ($result['out_of_scope'] ?? -1);
+            if ($ignored !== 5) {
+                return $bad("expected 5 out-of-scope lines, counted {$ignored}");
+            }
+            foreach ($result['urls']['2026-10-04'] ?? [] as $url => $row) {
+                if (str_starts_with((string) $url, '/fetfinder') || $url === '/safeword') {
+                    return $bad("another app's URL \"{$url}\" reached the report");
+                }
+            }
+
+            // The streaming path (the one the cron uses) must agree.
+            $streamed = 0;
+            $totals   = AccessLogParser::streamByDay(
+                $lines,
+                ['base_path' => '/gallery', 'timezone' => 'UTC'],
+                static function (array $day, string $key) use (&$streamed): void {
+                    $streamed = (int) ($day['days'][$key]['hits'] ?? 0);
+                }
+            );
+            if ($streamed !== 4 || (int) $totals['out_of_scope'] !== 5) {
+                return $bad('the streaming parser must apply the same traffic scope');
+            }
+
+            $cases = [
+                ['/gallery', true],
+                ['/gallery/', true],
+                ['/gallery?x=1', true],
+                ['/gallery/galleries/1', true],
+                ['/gallery-studio', false],
+                ['/gallery/fetfinder', false],
+                ['/fetfinder', false],
+                ['/safeword', false],
+                ['/javascript/x.js', false],
+            ];
+            foreach ($cases as [$target, $want]) {
+                if (AccessLogParser::belongsToSite($target, '/gallery') !== $want) {
+                    return $bad("belongsToSite({$target}) should be " . ($want ? 'true' : 'false'));
+                }
+            }
+
+            return $ok('FetFinder and any other vhost app are excluded from gallery analytics');
+        });
         $add('smoke.analytics.parser_stream_matches_parse', 'Smoke · Web analytics', 'Streaming parser agrees with the whole-file parser', static function () use ($fixture, $ok, $bad): array {
             if (!is_file($fixture)) {
                 return $bad('missing fixture: tests/fixtures/access-log.sample');

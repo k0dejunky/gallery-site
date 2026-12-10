@@ -18,6 +18,9 @@ namespace App\Core;
  *     never take the report down),
  *   - drops the site's own traffic (loopback / RFC1918) so the local
  *     housekeeping cron does not inflate the numbers,
+ *   - when a base path is configured, drops requests that belong to another
+ *     app sharing the vhost (an alias such as /fetfinder writes into the same
+ *     Apache access log),
  *   - classifies the target as page / asset / api, and the user agent as
  *     browser / OS / device / bot,
  *   - normalises the URL (query string stripped, base path removed) because
@@ -167,6 +170,30 @@ class AccessLogParser
 
     /** Path prefixes served as static files by this app. */
     private const ASSET_PREFIXES = ['/assets/', '/files/'];
+
+    /**
+     * Origin-root paths this app owns even though they live outside its base
+     * path: the crawler files served by the vhost aliases, the browser's
+     * default icon probes, and the root URLs that redirect into the app.
+     */
+    private const SITE_ROOT_PATHS = [
+        '/', '/robots.txt', '/sitemap.xml', '/videositemap.xml',
+        '/favicon.ico', '/apple-touch-icon.png', '/apple-touch-icon-precomposed.png',
+        '/index.html', '/index.htm', '/index.php',
+    ];
+
+    /**
+     * Legacy origin-root URL prefixes that the vhost redirects into the app
+     * (see config/gallery-root-files.conf).
+     */
+    private const SITE_ROOT_PREFIXES = ['/galleries', '/images', '/videos', '/tags', '/previews'];
+
+    /**
+     * Paths that belong to another app on this vhost. A request for one of
+     * these under the gallery base path is still the other app's content (or
+     * a 404 for it), so it must not be reported as a gallery page.
+     */
+    private const OTHER_APP_PREFIXES = ['/fetfinder', '/safeword'];
 
     /** Maps a path classification onto its per-day counter column. */
     private const DAY_COUNTER = [
@@ -508,7 +535,7 @@ class AccessLogParser
      *
      * @param iterable<string> $lines
      * @param array{base_path?:string, site_host?:string, include_private?:bool, timezone?:string} $options
-     * @return array<string, mixed> days/hours/urls/agents/referrers/status/filetypes/ips/visits/lines/skipped
+     * @return array<string, mixed> days/hours/urls/agents/referrers/status/filetypes/ips/visits/lines/skipped/out_of_scope
      */
     public static function parse(iterable $lines, array $options = []): array
     {
@@ -519,6 +546,7 @@ class AccessLogParser
         $result    = self::emptyResult();
         $open      = [];
         $linesSeen = 0;
+        $outOfScope = 0;
 
         foreach ($lines as $line) {
             $line = rtrim((string) $line, "\r\n");
@@ -532,6 +560,12 @@ class AccessLogParser
             $request = self::parseLine($line);
             if ($request === null) {
                 $result['skipped']++;
+                continue;
+            }
+            // Another app on this vhost (FetFinder at /fetfinder) logs to the
+            // same file; only this app's paths may enter the report.
+            if ($basePath !== '' && !self::belongsToSite($request['target'], $basePath)) {
+                $outOfScope++;
                 continue;
             }
             // Private/loopback addresses are the site's own cron, health and
@@ -548,7 +582,10 @@ class AccessLogParser
         // Sessions closed while feeding, plus anything still open at the end.
         $visits = array_merge($result['visits'], self::closeOpenVisits($open, $timezone));
 
-        return self::foldDay($result, $visits, $linesSeen);
+        $result = self::foldDay($result, $visits, $linesSeen);
+        $result['out_of_scope'] = $outOfScope;
+
+        return $result;
     }
 
     // ------------------------------------------------------------------
@@ -572,7 +609,7 @@ class AccessLogParser
      * which is exact regardless of where a session was split.
      *
      * @param callable(array, string): void $onDay receives (folded day, day)
-     * @return array{lines:int, skipped:int, days:int} totals for the whole stream
+     * @return array{lines:int, skipped:int, out_of_scope:int, days:int} totals for the whole stream
      */
     public static function streamByDay(iterable $lines, array $options, callable $onDay): array
     {
@@ -585,7 +622,7 @@ class AccessLogParser
         $result   = null;
         $dayLines = 0;
         $open     = [];
-        $totals   = ['lines' => 0, 'skipped' => 0, 'days' => 0];
+        $totals   = ['lines' => 0, 'skipped' => 0, 'out_of_scope' => 0, 'days' => 0];
 
         // $open is deliberately NOT captured: sessions that are still running
         // at a day boundary must stay open across the flush, which is why only
@@ -618,6 +655,13 @@ class AccessLogParser
                 if ($result !== null) {
                     $result['skipped']++;
                 }
+                continue;
+            }
+
+            // Another app sharing the vhost (FetFinder) writes into the same
+            // log; it is not this site's traffic and must not reach a day.
+            if ($basePath !== '' && !self::belongsToSite($request['target'], $basePath)) {
+                $totals['out_of_scope']++;
                 continue;
             }
 
@@ -861,6 +905,59 @@ class AccessLogParser
         // into raw invalid bytes here, so cleaning the request line alone would
         // still leave an unstorable path.
         return self::clip(self::sanitize($path), self::MAX_URL_LENGTH);
+    }
+
+    /**
+     * Does a request target belong to this app?
+     *
+     * A vhost can host more than this app: production aliases FetFinder at
+     * /fetfinder (and keeps its old /safeword redirect) on the same host, so
+     * its requests are written into the same Apache access log. Counting them
+     * here would put another application's pages, HLS segments, chat polling
+     * and bandwidth into the gallery report.
+     *
+     * With a base path configured (e.g. /gallery) only requests under it are
+     * this app's traffic. The exceptions are paths the vhost maps to this app
+     * at the origin root: the crawler files, the browser icon probes and the
+     * legacy URLs that redirect into it. An empty base path keeps "everything
+     * belongs" so a single-app deployment and the tests behave as before.
+     */
+    public static function belongsToSite(string $target, string $basePath = ''): bool
+    {
+        $basePath = self::normalizeBasePath($basePath);
+        if ($basePath === '') {
+            return true;
+        }
+
+        $path = self::normalizeUrl($target);
+
+        // A path for the other app stays out even when it is requested under
+        // this app's base path (someone hitting /gallery/fetfinder by mistake).
+        $stripped = self::normalizeUrl($target, $basePath);
+        foreach (self::OTHER_APP_PREFIXES as $prefix) {
+            if ($path === $prefix || str_starts_with($path, $prefix . '/')
+                || $stripped === $prefix || str_starts_with($stripped, $prefix . '/')) {
+                return false;
+            }
+        }
+
+        // Segment boundary: /gallery must match /gallery and /gallery/..., but
+        // never /gallery-studio.
+        if ($path === $basePath || str_starts_with($path, $basePath . '/')) {
+            return true;
+        }
+
+        if (in_array($path, self::SITE_ROOT_PATHS, true)) {
+            return true;
+        }
+
+        foreach (self::SITE_ROOT_PREFIXES as $prefix) {
+            if ($path === $prefix || str_starts_with($path, $prefix . '/')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** page | asset | api - what a request target actually is. */

@@ -97,12 +97,13 @@ flock($lockFp, LOCK_UN);
 fclose($lockFp);
 
 $line = sprintf(
-    '%s | access_stats days=%d skipped_days=%d lines=%d skipped_lines=%d visits=%d urls=%d window=%s..%s%s%s in %ss',
+    '%s | access_stats days=%d skipped_days=%d lines=%d skipped_lines=%d out_of_scope=%d visits=%d urls=%d window=%s..%s%s%s in %ss',
     date('c'),
     (int) $summary['days_written'],
     (int) $summary['days_skipped'],
     (int) $summary['lines'],
     (int) $summary['skipped_lines'],
+    (int) $summary['out_of_scope'],
     (int) $summary['visits'],
     (int) $summary['urls'],
     (string) $summary['from'],

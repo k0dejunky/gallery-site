@@ -59,4 +59,33 @@ final class AccessLogParserTest extends TestCase
         $shown = AccessLogParser::parse($lines, ['site_host' => 'amethyst2213.com', 'include_private' => true]);
         $this->assertSame(1, ($shown['days']['2026-10-04']['hits'] ?? 0));
     }
+
+    public function testAnotherAppOnTheSharedVhostIsExcluded(): void
+    {
+        $ua   = 'Mozilla/5.0 (X11; Linux x86_64) Firefox/121.0';
+        $line = static fn (string $target): string => '52.10.20.30 - - [04/Oct/2026:10:00:00 +0000] "GET ' . $target . ' HTTP/1.1" 200 100 "-" "' . $ua . '"';
+
+        $result = AccessLogParser::parse([
+            $line('/gallery/galleries/42'),
+            $line('/robots.txt'),
+            $line('/fetfinder/live/134/chat'),
+            $line('/safeword'),
+        ], ['base_path' => '/gallery', 'timezone' => 'UTC']);
+
+        $this->assertSame(2, (int) ($result['days']['2026-10-04']['hits'] ?? 0));
+        $this->assertSame(2, (int) ($result['out_of_scope'] ?? 0));
+        $this->assertArrayNotHasKey('/fetfinder/live/134/chat', $result['urls']['2026-10-04'] ?? []);
+    }
+
+    public function testBelongsToSiteUsesSegmentBoundaries(): void
+    {
+        $this->assertTrue(AccessLogParser::belongsToSite('/gallery', '/gallery'));
+        $this->assertTrue(AccessLogParser::belongsToSite('/gallery/galleries/1', '/gallery'));
+        $this->assertTrue(AccessLogParser::belongsToSite('/robots.txt', '/gallery'));
+        $this->assertTrue(AccessLogParser::belongsToSite('/galleries/1', '/gallery'));
+        $this->assertFalse(AccessLogParser::belongsToSite('/gallery-studio', '/gallery'));
+        $this->assertFalse(AccessLogParser::belongsToSite('/fetfinder/login', '/gallery'));
+        $this->assertFalse(AccessLogParser::belongsToSite('/gallery/fetfinder', '/gallery'));
+        $this->assertTrue(AccessLogParser::belongsToSite('/anything', ''));
+    }
 }

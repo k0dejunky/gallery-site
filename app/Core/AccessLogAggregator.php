@@ -373,6 +373,7 @@ class AccessLogAggregator
             'days_skipped'   => 0,
             'lines'          => 0,
             'skipped_lines'  => 0,
+            'out_of_scope'   => 0,
             'visits'         => 0,
             'urls'           => 0,
             'duration_sec'   => 0.0,
@@ -392,6 +393,10 @@ class AccessLogAggregator
         $written  = [];
         $dryRun   = !empty($options['dry_run']);
         $basePath = (string) config('app.base_path', '');
+        // The vhost can host other apps (FetFinder is aliased at /fetfinder on
+        // the same host and logs to the same file). The base path is also the
+        // traffic scope: requests outside the app's own paths are ignored, so
+        // another application can never appear in this report.
         // Referrers pointing back at the site itself are direct traffic, so the
         // parser needs to know the hostname it is running under.
         $selfHost = (string) (parse_url((string) env_value('APP_URL', ''), PHP_URL_HOST) ?: '');
@@ -445,6 +450,7 @@ class AccessLogAggregator
         }
 
         $summary['lines']        = $totals['lines'];
+        $summary['out_of_scope'] = $totals['out_of_scope'] ?? 0;
         $summary['ok']           = true;
         $summary['duration_sec'] = round(microtime(true) - $started, 2);
 
