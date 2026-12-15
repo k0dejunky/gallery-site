@@ -4,6 +4,7 @@ $me   = 'operator';
 $mode = 'admin';
 $readThrough = (int) ($memberLastRead ?? 0);
 $cid  = (int) $conversation['id'];
+$isEmbed = !empty($embed);
 
 // Same grouping rule as the member thread and the JS client.
 $prev = null;
@@ -27,12 +28,14 @@ $endpoints = [
     <div class="adm-chat-actions">
         <form method="post" action="<?= url('/admin/chat/' . $cid . '/reply-toggle') ?>">
             <?= csrf_field() ?>
+            <?php if ($isEmbed): ?><input type="hidden" name="embed" value="1"><?php endif; ?>
             <button type="submit" class="btn btn-sm <?= !empty($member_reply_enabled) ? '' : 'btn-outline' ?>">
                 Member replies: <?= !empty($member_reply_enabled) ? 'ON' : 'OFF' ?>
             </button>
         </form>
         <form method="post" action="<?= url('/admin/chat/' . $cid . '/mode') ?>" class="adm-chat-mode">
             <?= csrf_field() ?>
+            <?php if ($isEmbed): ?><input type="hidden" name="embed" value="1"><?php endif; ?>
             <label class="muted u-fs-085" for="ai-mode">AI mode:</label>
             <select name="ai_mode" id="ai-mode">
                 <option value="retrieval" <?= ($conversation['ai_mode'] ?? '') === 'retrieval' ? 'selected' : '' ?>>Retrieval (AI)</option>
@@ -148,6 +151,7 @@ $endpoints = [
         <form class="chat-inputrow" id="reply-form" method="post" enctype="multipart/form-data"
               action="<?= url('/admin/chat/' . $cid . '/reply') ?>" data-no-progress novalidate>
             <?= csrf_field() ?>
+            <?php if ($isEmbed): ?><input type="hidden" name="embed" value="1"><?php endif; ?>
             <label class="chat-btn chat-attach-label" for="attachment-input" title="Attach a file" aria-label="Attach a file">📎</label>
             <input type="file" name="attachment" id="attachment-input" class="chat-file-input" hidden
                    accept="image/*,video/*,text/*,.pdf,.txt,.csv,.log" aria-label="Attach a file">
@@ -189,4 +193,4 @@ $endpoints = [
     <img src="" alt="">
 </div>
 
-<p class="u-mt-075"><a class="btn btn-sm btn-outline" href="<?= url('/admin/chat') ?>">Back to conversations</a></p>
+<p class="u-mt-075 adm-chat-back"><a class="btn btn-sm btn-outline" href="<?= url('/admin/chat') ?>">Back to conversations</a></p>

@@ -391,6 +391,10 @@ return [
     ['GET', '/admin/chat/search', 'AdminChatController@searchMessages', 'chat'],
     ['GET', '/admin/chat/poll', 'AdminChatController@poll', 'chat'],
     ['GET', '/admin/chat/training-count', 'AdminChatController@trainingCountJson', 'chat'],
+    // Chat settings live on their own page (the inbox is only chats); the
+    // inbox JSON endpoint feeds the auto-refreshing conversation list.
+    ['GET', '/admin/chat/settings', 'AdminChatController@settings', 'chat'],
+    ['GET', '/admin/chat/inbox', 'AdminChatController@inbox', 'chat'],
     ['GET', '/admin/chat/{id}', 'AdminChatController@show', 'chat'],
     ['POST', '/admin/chat/new', 'AdminChatController@newConversation', 'chat'],
     ['POST', '/admin/chat/{id}/reply-toggle', 'AdminChatController@toggleReply', 'chat'],

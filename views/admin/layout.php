@@ -122,6 +122,14 @@ $adminRole = (string) ($adminUser['role'] ?? 'admin');
 $adminRoleLabel = ['super_admin' => 'Super admin', 'admin' => 'Administrator', 'moderator' => 'Moderator'][$adminRole] ?? ucfirst(str_replace('_', ' ', $adminRole));
 $adminInitial = $adminEmail !== '' ? strtoupper(substr($adminEmail, 0, 1)) : '?';
 $icon = static fn (string $name): string => \App\Core\Icon::svg($name);
+
+// Conversations waiting for an operator reply: shown on the Chat entry so
+// the operator sees there is work without opening the chat page. The inbox
+// poll keeps this badge live while the inbox is open.
+$navWaitingChats = 0;
+if (\App\Core\Auth::can('chat')) {
+    $navWaitingChats = \App\Models\ChatMessage::adminWaitingCount();
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -187,6 +195,9 @@ if (preg_match('#/admin/([a-z0-9-]+)#', (string) ($current ?? ''), $m)) {
                     <a class="nav-item <?= $isActive ? 'active' : '' ?>" href="<?= e(url($item['href'])) ?>"
                        data-se-move-key="<?= e($item['key']) ?>"<?= $isActive ? ' aria-current="page"' : '' ?>>
                         <?= $icon($item['icon']) ?><span><?= e($item['label']) ?></span>
+                        <?php if (($item['key'] ?? '') === 'nav-chat'): ?>
+                            <span class="pill pill-warn nav-chat-badge" id="nav-chat-badge" title="Conversations waiting for a reply"<?= $navWaitingChats > 0 ? '' : ' hidden' ?>><?= (int) $navWaitingChats ?></span>
+                        <?php endif; ?>
                     </a>
                 <?php endforeach; ?>
             <?php endforeach; ?>

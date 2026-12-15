@@ -1111,6 +1111,29 @@ class ChatMessage
         return (int) $id;
     }
 
+    /**
+     * Conversations with a member message the operator has not replied past
+     * yet - the "waiting for reply" queue. Feeds the inbox tabs and the Chat
+     * badge in the admin sidebar.
+     */
+    public static function adminWaitingCount(): int
+    {
+        try {
+            return (int) Database::run(
+                'SELECT COUNT(*) FROM chat_conversations c
+                  WHERE EXISTS (
+                      SELECT 1 FROM chat_messages m
+                       WHERE m.conversation_id = c.id
+                         AND m.sender_role = ?
+                         AND m.id > c.operator_read_through_id
+                  )',
+                [self::ROLE_USER]
+            )->fetchColumn();
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+
     public static function unreadCountForUser(int $userId): int
     {
         // Cheap 60s cache: the unread badge is re-shown after any send/read,

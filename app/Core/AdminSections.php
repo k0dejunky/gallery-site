@@ -70,6 +70,7 @@ class AdminSections
                 'icon'  => 'chat',
                 'tabs'  => [
                     ['label' => 'Conversations', 'href' => '/admin/chat',            'perm' => 'chat'],
+                    ['label' => 'Settings',      'href' => '/admin/chat/settings',   'perm' => 'chat'],
                     ['label' => 'Live',          'href' => '/admin/live-chat',       'perm' => 'support'],
                     ['label' => 'Devices',       'href' => '/admin/operator-tokens', 'perm' => 'chat'],
                 ],

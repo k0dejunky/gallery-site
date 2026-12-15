@@ -720,3 +720,18 @@
 .chat-expiry { display: flex; gap: .4rem; align-items: center; }
 .chat-expiry-select { width: auto; font-size: .75rem; }
 .chat-edited { font-style: italic; }
+
+/* --- admin inbox embed (views/admin/chat_embed.php) --------------------- */
+body.chat-embed { margin: 0; height: 100vh; overflow: hidden; background: var(--adm-surface-2, #f5f6fb); }
+.chat-embed-wrap { display: flex; flex-direction: column; height: 100vh; }
+.chat-embed-flash { flex: none; padding: .5rem .8rem 0; }
+.chat-embed-flash p { margin: 0 0 .35rem; }
+.chat-embed .adm-chat-head { flex: none; margin: 0; padding: .55rem .8rem; border-bottom: 1px solid var(--adm-border, #e2e5ee); background: var(--adm-surface, #fff); }
+.chat-embed .adm-chat-title { display: none; }
+.chat-embed .adm-chat-head { justify-content: flex-end; }
+.chat-embed .adm-chat-back { display: none; }
+.chat-embed .chat-app--admin { flex: 1 1 auto; height: auto; min-height: 0; max-height: none; margin: 0; border: 0; border-radius: 0; }
+.chat-embed .chat-app { box-shadow: none; }
+@media (max-width: 640px) {
+    .chat-embed .chat-app--admin { margin-inline: 0; }
+}

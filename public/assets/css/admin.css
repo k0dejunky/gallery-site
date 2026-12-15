@@ -4222,3 +4222,58 @@ th.adm-inline-pending {
 .admin-theme .admin-main .ot-row { display:flex;gap:.5rem;align-items:center;flex-wrap:wrap; }
 .admin-theme .admin-main .ot-mt-md { margin-top:.75rem; }
 .admin-theme .admin-main .ot-flex-190 { flex:0 1 190px; }
+
+/* ---------- Chat inbox (views/admin/chat.php) ---------------------------
+   Conversations only: the waiting queue on the left and the selected thread
+   in an iframe (chat_show.php?embed=1) on the right. */
+.admin-theme .admin-nav .nav-item .nav-chat-badge[hidden] { display: none; }
+.admin-theme .admin-main .ci-head-links { margin-left: auto; }
+.admin-theme .admin-main .ci-toolbar { display: flex; align-items: flex-start; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.admin-theme .admin-main .ci-tabs { display: inline-flex; gap: .25rem; padding: .2rem; border: 1px solid var(--adm-border); border-radius: 10px; background: var(--adm-surface-2); }
+.admin-theme .admin-main .ci-tab { display: inline-flex; align-items: center; gap: .4rem; padding: .4rem .7rem; border-radius: 8px; color: var(--adm-text-dim); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.admin-theme .admin-main .ci-tab:hover { color: var(--adm-text); }
+.admin-theme .admin-main .ci-tab.active { background: var(--adm-surface); color: var(--adm-text); box-shadow: 0 1px 2px rgba(15, 23, 42, .12); }
+.admin-theme .admin-main .ci-count { display: inline-block; min-width: 1.4em; padding: 0 .35em; border-radius: 999px; background: var(--adm-surface-3); color: var(--adm-text); font-size: 11.5px; line-height: 1.6; text-align: center; }
+.admin-theme .admin-main .ci-tab.active .ci-count { background: var(--adm-accent); color: #0a0210; }
+.admin-theme .admin-main .ci-search { display: flex; align-items: center; gap: .4rem; flex: 1 1 260px; min-width: 0; }
+.admin-theme .admin-main .ci-search input[type="search"] { flex: 1 1 auto; min-width: 0; }
+.admin-theme .admin-main .ci-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.admin-theme .admin-main .ci-new { position: relative; flex: 0 0 auto; }
+.admin-theme .admin-main .ci-new > summary { list-style: none; cursor: pointer; }
+.admin-theme .admin-main .ci-new > summary::-webkit-details-marker { display: none; }
+.admin-theme .admin-main .ci-new-form { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 20; width: min(360px, 90vw); padding: .9rem; border: 1px solid var(--adm-border); border-radius: 12px; background: var(--adm-surface); box-shadow: 0 12px 30px rgba(15, 23, 42, .18); }
+.admin-theme .admin-main .ci-layout { display: grid; grid-template-columns: minmax(250px, 340px) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.admin-theme .admin-main .ci-list-pane { min-width: 0; }
+.admin-theme .admin-main .ci-list { display: flex; flex-direction: column; gap: .4rem; max-height: min(72vh, 780px); overflow-y: auto; padding-right: .15rem; }
+.admin-theme .admin-main .ci-row { display: flex; gap: .6rem; padding: .6rem .65rem; border: 1px solid var(--adm-border); border-radius: 10px; background: var(--adm-surface); color: var(--adm-text); text-decoration: none; }
+.admin-theme .admin-main .ci-row:hover { border-color: var(--adm-border-strong); background: var(--adm-surface-2); }
+.admin-theme .admin-main .ci-row.is-active { border-color: var(--adm-accent); box-shadow: 0 0 0 2px var(--adm-accent-ring); }
+.admin-theme .admin-main .ci-row.is-waiting { border-left: 3px solid var(--adm-warn); }
+.admin-theme .admin-main .ci-avatar { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--adm-accent-soft); color: var(--adm-accent-strong); font-weight: 700; font-size: 13px; }
+.admin-theme .admin-main .ci-body { display: flex; flex-direction: column; gap: .15rem; min-width: 0; flex: 1 1 auto; }
+.admin-theme .admin-main .ci-top { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.admin-theme .admin-main .ci-email { font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+.admin-theme .admin-main .ci-id { color: var(--adm-text-faint); font-size: 11.5px; }
+.admin-theme .admin-main .ci-wait { margin-left: auto; }
+.admin-theme .admin-main .ci-preview { color: var(--adm-text-dim); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-theme .admin-main .ci-who { font-weight: 600; color: var(--adm-text); }
+.admin-theme .admin-main .ci-meta { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; color: var(--adm-text-faint); font-size: 11.5px; }
+.admin-theme .admin-main .ci-since { color: var(--adm-warn); font-weight: 600; }
+.admin-theme .admin-main .ci-empty { padding: 1.2rem; border: 1px dashed var(--adm-border-strong); border-radius: 12px; background: var(--adm-surface-2); text-align: center; }
+.admin-theme .admin-main .ci-empty p { margin: .3rem 0; }
+.admin-theme .admin-main .ci-pages { display: flex; gap: .3rem; flex-wrap: wrap; margin-top: .75rem; }
+.admin-theme .admin-main .ci-thread-pane { min-width: 0; }
+.admin-theme .admin-main .ci-thread-bar { display: none; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+.admin-theme .admin-main .ci-thread-title { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-theme .admin-main .ci-thread-empty { padding: 2rem 1rem; border: 1px dashed var(--adm-border-strong); border-radius: 12px; background: var(--adm-surface-2); text-align: center; }
+.admin-theme .admin-main .ci-thread-empty[hidden], .admin-theme .admin-main .ci-frame[hidden] { display: none; }
+.admin-theme .admin-main .ci-frame { display: block; width: 100%; height: min(calc(100vh - 260px), 820px); min-height: 520px; border: 1px solid var(--adm-border); border-radius: 12px; background: var(--adm-surface); }
+@media (max-width: 1000px) {
+    .admin-theme .admin-main .ci-layout { grid-template-columns: minmax(0, 1fr); }
+    .admin-theme .admin-main .ci-thread-pane { display: none; }
+    .admin-theme .admin-main .ci-layout.is-thread-open .ci-list-pane { display: none; }
+    .admin-theme .admin-main .ci-layout.is-thread-open .ci-thread-pane { display: block; }
+    .admin-theme .admin-main .ci-thread-bar { display: flex; }
+    .admin-theme .admin-main .ci-frame { height: calc(100dvh - 200px); min-height: 420px; }
+    .admin-theme .admin-main .ci-list { max-height: none; }
+}

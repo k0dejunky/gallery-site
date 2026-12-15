@@ -750,6 +750,11 @@
             }
             if (ticks) { ticks.textContent = '✓'; }
             self.latestId = Math.max(self.latestId, parseInt(row.getAttribute('data-id') || '0', 10) || 0);
+            // Let the host page (the admin inbox's list) refresh its waiting
+            // badge as soon as a reply lands.
+            try {
+                self.root.dispatchEvent(new CustomEvent('chat:sent', { bubbles: true, detail: { id: parseInt(row.getAttribute('data-id') || '0', 10) || 0 } }));
+            } catch (e) { /* older browsers */ }
             if (data.ai_reply && self.mode === 'member') {
                 self.receive([{ id: data.ai_reply_id || 0, sender_role: 'model', message: data.ai_reply, created_at: self.nowSql(), content_refs: data.ai_content_refs || [], reactions: [] }]);
             }

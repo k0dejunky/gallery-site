@@ -6511,6 +6511,7 @@ class SmokeChecks
                 'admin/login.php'        => 'standalone admin sign-in',
                 'admin/layout.php'       => 'injects the theme CSS at runtime',
                 'membership/braintree_checkout.php' => 'standalone checkout page',
+                'admin/chat_embed.php'   => 'standalone inbox thread frame (admin theme CSS)',
             ];
             $offenders = [];
             $files = array_merge(glob($root . '/views/*.php') ?: [], glob($root . '/views/*/*.php') ?: []);
@@ -8210,6 +8211,9 @@ class SmokeChecks
         // ----------------------------------------------------- Daily chat
         $chatAdmin    = $read("$root/app/Controllers/AdminChatController.php");
         $chatView     = $read("$root/views/admin/chat.php");
+        $chatSettings = $read("$root/views/admin/chat_settings.php");
+        $chatShow     = $read("$root/views/admin/chat_show.php");
+        $chatInboxPartial = $read("$root/views/admin/partials/chat_inbox_results.php");
         $applyCron    = $read("$root/bin/apply_cron.php");
         $chatBroadcast = $read("$root/app/Models/ChatBroadcast.php");
         $add('smoke.chat_daily.model', 'Smoke · Daily chat', 'Broadcast model delivers to eligible members', static function () use ($chatBroadcast, $ok, $bad): array {
@@ -8233,16 +8237,16 @@ class SmokeChecks
                 ? $ok('routes wired')
                 : $bad('daily-broadcast admin routes must be registered');
         });
-        $add('smoke.chat_daily.view', 'Smoke · Daily chat', 'Admin chat page has a daily-chat form and send log', static function () use ($chatView, $ok, $bad): array {
+        $add('smoke.chat_daily.view', 'Smoke · Daily chat', 'Admin chat settings page has a daily-chat form and send log', static function () use ($chatSettings, $ok, $bad): array {
             // Assert on the endpoint, the composer and the log data rather than
             // the heading prose, so rewording the page cannot break the gate
             // while dropping the feature would.
-            return strpos($chatView, '/admin/chat/daily-broadcast') !== false
-                && strpos($chatView, 'name="message"') !== false
-                && strpos($chatView, 'value="schedule"') !== false
-                && strpos($chatView, '$broadcasts') !== false
+            return strpos($chatSettings, '/admin/chat/daily-broadcast') !== false
+                && strpos($chatSettings, 'name="message"') !== false
+                && strpos($chatSettings, 'value="schedule"') !== false
+                && strpos($chatSettings, '$broadcasts') !== false
                 ? $ok('form + send log present')
-                : $bad('admin chat view must render the daily chat form and send log');
+                : $bad('views/admin/chat_settings.php must render the daily chat form and send log');
         });
         $add('smoke.chat_daily.cron', 'Smoke · Daily chat', 'Scheduled broadcasts run via cron', static function () use ($applyCron, $ok, $bad): array {
             return strpos($applyCron, 'gallery-daily-chat') !== false && strpos($applyCron, 'daily_chat_worker.php') !== false
@@ -8254,7 +8258,7 @@ class SmokeChecks
         $qModel = $read("$root/app/Models/ChatQuestionnaire.php");
         $qCtrl  = $read("$root/app/Controllers/QuestionnaireController.php");
         $qView  = $read("$root/views/admin/questionnaire_results.php");
-        $chatViewQ = $chatView;
+        $chatViewQ = $chatSettings;
         $chatIndex = $read("$root/views/chat/index.php");
         $qWorker = $read("$root/bin/questionnaire_worker.php");
         $add('smoke.questionnaire.model', 'Smoke · Questionnaires', 'Questionnaire model supports create/send/answer/results', static function () use ($qModel, $ok, $bad): array {
@@ -8294,7 +8298,7 @@ class SmokeChecks
                 && strpos($chatViewQ, 'allow_replies') !== false
                 && strpos($chatViewQ, '$questionnaires') !== false
                 ? $ok('form + builder + allow-replies + log present')
-                : $bad('admin chat view must render the questionnaire form and list');
+                : $bad('views/admin/chat_settings.php must render the questionnaire form and list');
         });
         $add('smoke.questionnaire.member_view', 'Smoke · Questionnaires', 'Member chat page renders questionnaires and a disabled answered state', static function () use ($chatIndex, $ok, $bad): array {
             return strpos($chatIndex, 'Questionnaires') !== false
@@ -8331,12 +8335,12 @@ class SmokeChecks
                 ? $ok('toggle + member gate present')
                 : $bad('ChatMessage must expose memberReplyEnabled()/setMemberReply() and ChatController::send must honour the toggle');
         });
-        $add('smoke.chat_operator_message.admin', 'Smoke · Operator messaging', 'Admin can message any user and toggle replies', static function () use ($chatAdmin, $chatView, $routes, $ok, $bad): array {
+        $add('smoke.chat_operator_message.admin', 'Smoke · Operator messaging', 'Admin can message any user and toggle replies', static function () use ($chatAdmin, $chatView, $chatShow, $routes, $ok, $bad): array {
             return strpos($chatAdmin, 'function newConversation') !== false
                 && strpos($chatAdmin, 'function toggleReply') !== false
                 && strpos($chatView, 'name="user_email"') !== false
                 && strpos($chatView, '/admin/chat/new') !== false
-                && strpos($chatView, 'reply-toggle') !== false
+                && strpos($chatShow, 'reply-toggle') !== false
                 && in_array(['POST', '/admin/chat/new', 'AdminChatController@newConversation', 'chat'], $routes, true)
                 && in_array(['POST', '/admin/chat/{id}/reply-toggle', 'AdminChatController@toggleReply', 'chat'], $routes, true)
                 ? $ok('admin message-any-user + reply toggle wired')
@@ -8576,28 +8580,118 @@ class SmokeChecks
             return $ok('throttled member ping, 7s TTL, bridge emits the state, migration present');
         });
         $add('smoke.chat_admin.queue', 'Smoke · Chat correctness', 'Admin chat queue shows unread counts and waiting-first order', static function () use ($chatAdmin, $ok, $bad): array {
-            $m = [];
-            if (preg_match('/function index\s*\([^)]*\)\s*:\s*void\s*\{(.*?)\n    \}/s', $chatAdmin, $m) !== 1) {
-                return $bad('AdminChatController::index() not found');
-            }
-            $body = $m[1];
-            $needed = ['unread_count', 'oldest_unread_at', "queue === 'unread'", 'last_message'];
+            $needed = ['unread_count', 'oldest_unread_at', "queue === 'unread'", 'last_message',
+                       'function conversationWhere', 'function conversationRows', 'function queueFilter'];
             $missing = [];
             foreach ($needed as $n) {
-                if (strpos($body, $n) === false) $missing[] = $n;
+                if (strpos($chatAdmin, $n) === false) $missing[] = $n;
             }
-            return $missing === [] && strpos($body, 'ORDER BY (oldest_unread_at IS NULL) ASC') !== false
+            $m = [];
+            $indexOk = preg_match('/function index\s*\([^)]*\)\s*:\s*void\s*\{(.*?)\n    \}/s', $chatAdmin, $m) === 1
+                && strpos($m[1], 'conversationWhere(') !== false
+                && strpos($m[1], 'conversationRows(') !== false;
+            return $missing === [] && $indexOk && strpos($chatAdmin, 'ORDER BY (oldest_unread_at IS NULL) ASC') !== false
                 ? $ok('unread counts + oldest-waiting-first ordering present')
-                : $bad('admin chat index must compute unread counts and sort waiting conversations first'
-                    . ($missing !== [] ? ' (missing: ' . implode(', ', $missing) . ')' : ''));
+                : $bad('admin chat list must compute unread counts and sort waiting conversations first'
+                    . ($missing !== [] ? ' (missing: ' . implode(', ', $missing) . ')' : '')
+                    . ($indexOk ? '' : ' (index() must use the shared query helpers)'));
         });
-        $add('smoke.chat_admin.queue_view', 'Smoke · Chat correctness', 'Admin chat list renders the waiting queue UI', static function () use ($chatView, $ok, $bad): array {
-            return strpos($chatView, 'name="queue"') !== false
-                && strpos($chatView, 'Waiting for reply') !== false
-                && strpos($chatView, 'waiting</span>') !== false
-                && strpos($chatView, 'unread_count') !== false
-                ? $ok('queue filter + unread badge + preview present')
-                : $bad('views/admin/chat.php must render the queue filter, unread badge and last-message preview');
+        $add('smoke.chat_admin.queue_view', 'Smoke · Chat correctness', 'Admin chat inbox renders the waiting queue, unread badge and preview', static function () use ($chatView, $chatInboxPartial, $ok, $bad): array {
+            return strpos($chatView, 'Waiting for reply') !== false
+                && strpos($chatView, 'All conversations') !== false
+                && strpos($chatView, 'chat_inbox_results.php') !== false
+                && strpos($chatView, 'id="ci-frame"') !== false
+                && strpos($chatInboxPartial, 'unread_count') !== false
+                && strpos($chatInboxPartial, 'waiting</span>') !== false
+                && strpos($chatInboxPartial, 'last_message') !== false
+                && strpos($chatInboxPartial, 'data-chat-open') !== false
+                ? $ok('waiting queue tabs + unread badge + preview present')
+                : $bad('views/admin/chat.php and its chat_inbox_results partial must render the queue tabs, unread badge and last-message preview');
+        });
+        $add('smoke.chat_admin.inbox_layout', 'Smoke · Chat correctness', 'The chat inbox is conversations only; the tools live on a settings tab', static function () use ($chatView, $chatSettings, $root, $read, $ok, $bad): array {
+            $routes = (string) $read($root . '/config/routes.php');
+            $sections = \App\Core\AdminSections::hubs()['chat']['tabs'] ?? [];
+            $layout = (string) $read($root . '/views/admin/layout.php');
+            $model = (string) $read($root . '/app/Models/ChatMessage.php');
+            $ctrl = (string) $read($root . '/app/Controllers/AdminChatController.php');
+            $problems = [];
+
+            foreach (['/admin/chat/daily-broadcast', '/admin/chat/questionnaire', '/admin/chat/import-training'] as $moved) {
+                if (strpos($chatView, $moved) !== false) {
+                    $problems[] = 'views/admin/chat.php still carries the settings form ' . $moved;
+                }
+                if (strpos($chatSettings, $moved) === false) {
+                    $problems[] = 'views/admin/chat_settings.php lost ' . $moved;
+                }
+            }
+            foreach (['Waiting for reply', 'All conversations', 'chat_inbox_results.php', '?embed=1', '/admin/chat/inbox', '/admin/chat/new'] as $needle) {
+                if (strpos($chatView, $needle) === false) {
+                    $problems[] = 'views/admin/chat.php is missing ' . $needle;
+                }
+            }
+            $settingsAt = strpos($routes, "'/admin/chat/settings', 'AdminChatController@settings'");
+            $inboxAt = strpos($routes, "'/admin/chat/inbox', 'AdminChatController@inbox'");
+            $wildcardAt = strpos($routes, "'/admin/chat/{id}', 'AdminChatController@show'");
+            if ($settingsAt === false || $inboxAt === false || $wildcardAt === false || $settingsAt > $wildcardAt || $inboxAt > $wildcardAt) {
+                $problems[] = 'GET /admin/chat/settings and /admin/chat/inbox must be registered above the {id} wildcard';
+            }
+            if (strpos($ctrl, 'function settings(') === false || strpos($ctrl, 'function inbox(') === false) {
+                $problems[] = 'AdminChatController must expose settings() and inbox()';
+            }
+            $hasSettingsTab = false;
+            foreach ($sections as $tab) {
+                if (($tab['href'] ?? '') === '/admin/chat/settings' && ($tab['perm'] ?? '') === 'chat') {
+                    $hasSettingsTab = true;
+                }
+            }
+            if (!$hasSettingsTab) {
+                $problems[] = 'the Chat hub needs a Settings tab gated by chat';
+            }
+            if (strpos($layout, 'nav-chat-badge') === false || strpos($layout, 'adminWaitingCount()') === false) {
+                $problems[] = 'the admin sidebar must render the waiting-chat badge from ChatMessage::adminWaitingCount()';
+            }
+            if (strpos($model, 'function adminWaitingCount') === false) {
+                $problems[] = 'ChatMessage::adminWaitingCount() is missing';
+            }
+
+            return $problems === []
+                ? $ok('inbox only, settings moved to its own tab, badge and routes wired')
+                : $bad(implode('; ', $problems));
+        });
+        $add('smoke.chat_admin.embed_thread', 'Smoke · Chat correctness', 'The inbox embeds the thread and refreshes when a reply lands', static function () use ($chatView, $chatShow, $root, $read, $ok, $bad): array {
+            $ctrl = (string) $read($root . '/app/Controllers/AdminChatController.php');
+            $embed = (string) $read($root . '/views/admin/chat_embed.php');
+            $js = (string) $read($root . '/public/assets/js/chat.js');
+            $problems = [];
+
+            if (strpos($ctrl, "views/admin/chat_embed.php") === false) {
+                $problems[] = 'AdminChatController::show() must render chat_embed.php for ?embed=1';
+            }
+            if (strpos($ctrl, 'function conversationUrl(') === false || strpos($ctrl, 'function embedRequested(') === false) {
+                $problems[] = 'the header actions must redirect back into embed mode (conversationUrl/embedRequested)';
+            }
+            if (strpos($embed, "require __DIR__ . '/chat_show.php'") === false || strpos($embed, 'assets/js/chat.js') === false) {
+                $problems[] = 'views/admin/chat_embed.php must include chat_show.php and load chat.js';
+            }
+            if (strpos($chatShow, 'name="embed"') === false || strpos($chatShow, 'adm-chat-back') === false) {
+                $problems[] = 'views/admin/chat_show.php must carry the embed flag and a hideable back link';
+            }
+            if (strpos($js, "dispatchEvent(new CustomEvent('chat:sent'") === false) {
+                $problems[] = 'chat.js must dispatch chat:sent after a successful send';
+            }
+            if (strpos($embed, "postMessage({ type: 'chat:sent' }") === false) {
+                $problems[] = 'the embedded thread must notify the inbox of a sent reply';
+            }
+            if (strpos($chatView, "addEventListener('message'") === false || strpos($chatView, "e.data.type === 'chat:sent'") === false) {
+                $problems[] = 'the inbox must listen for the chat:sent message and refresh the list';
+            }
+            if (strpos($chatView, 'setInterval(refresh,') === false) {
+                $problems[] = 'the inbox must poll /admin/chat/inbox to keep the list fresh';
+            }
+
+            return $problems === []
+                ? $ok('embedded thread + reply-triggered refresh + polling wired')
+                : $bad(implode('; ', $problems));
         });
         $add('smoke.chat_admin.reply_clears_unread', 'Smoke · Chat correctness', 'Admin panel replies clear the unread queue marker', static function () use ($chatAdmin, $ok, $bad): array {
             $m = [];
@@ -8742,11 +8836,11 @@ class SmokeChecks
         $add('smoke.operator_tokens.admin', 'Smoke · Operator tokens', 'Admin can create and revoke tokens', static function () use ($chatAdmin, $chatView, $routes, $ok, $bad): array {
             return strpos($chatAdmin, 'function createToken') !== false
                 && strpos($chatAdmin, 'function revokeToken') !== false
-                && strpos($chatView, 'Operator device tokens') !== false
+                && strpos($chatView, '/admin/operator-tokens') !== false
                 && in_array(['POST', '/admin/chat/tokens', 'AdminChatController@createToken', 'chat'], $routes, true)
                 && in_array(['POST', '/admin/chat/tokens/{id}/revoke', 'AdminChatController@revokeToken', 'chat'], $routes, true)
                 ? $ok('admin create/revoke wired')
-                : $bad('admin chat must expose operator token create/revoke actions and a management section');
+                : $bad('admin chat must expose operator token create/revoke actions and a link to the devices page');
         });
 
         // ----------------------------------------------------- View trends

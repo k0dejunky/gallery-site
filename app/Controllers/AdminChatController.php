@@ -25,17 +25,148 @@ class AdminChatController extends Controller
         Auth::requirePermission('chat');
     }
 
+    /** The inbox: waiting conversations first, with the selected thread beside the list. */
     public function index(): void
     {
         \App\Core\ChatSettings::markOperatorOnline();
 
         $q      = trim((string) $this->request->query('q', ''));
         $mode   = (string) $this->request->query('mode', '');
-        $queue  = (string) $this->request->query('queue', '');
+        $queue  = $this->queueFilter();
         $page   = max(1, (int) $this->request->query('page', 1));
         $per    = 25;
         $offset = ($page - 1) * $per;
 
+        [$whereSql, $params] = $this->conversationWhere($q, $mode, $queue);
+        $total = (int) Database::run(
+            'SELECT COUNT(*) FROM chat_conversations c JOIN users u ON u.id = c.user_id WHERE ' . $whereSql,
+            $params
+        )->fetchColumn();
+        $conversations = $this->conversationRows($whereSql, $params, $per, $offset);
+
+        $selectedId = max(0, (int) $this->request->query('c', 0));
+        $selected = null;
+        if ($selectedId > 0) {
+            $selected = Database::run(
+                'SELECT c.id, u.email FROM chat_conversations c JOIN users u ON u.id = c.user_id WHERE c.id = ?',
+                [$selectedId]
+            )->fetch();
+            if (!$selected) {
+                $selectedId = 0;
+            }
+        }
+
+        $this->viewAdmin('chat', [
+            'title'         => 'Conversations',
+            'conversations' => $conversations,
+            'total'         => $total,
+            'page'          => $page,
+            'pages'         => max(1, (int) ceil($total / $per)),
+            'filterQ'       => $q,
+            'filterMode'    => $mode,
+            'filterQueue'   => $queue,
+            'waitingCount'  => ChatMessage::adminWaitingCount(),
+            'totalAll'      => (int) Database::run('SELECT COUNT(*) FROM chat_conversations')->fetchColumn(),
+            'selectedId'    => $selectedId,
+            'selected'      => $selected,
+        ]);
+    }
+
+    /**
+     * The chat tools that used to sit above the conversation list: the AI
+     * switch, training corpus, member messages, questionnaires and mutes.
+     */
+    public function settings(): void
+    {
+        \App\Core\ChatSettings::markOperatorOnline();
+
+        $ai = ChatAi::ping();
+        $state = \App\Core\ChatSettings::all();
+
+        $this->viewAdmin('chat_settings', [
+            'title'        => 'Chat settings',
+            'ai'           => $ai,
+            'state'        => $state,
+            'operatorOnline' => \App\Core\ChatSettings::operatorOnline(),
+            'awayMessage'  => \App\Core\ChatSettings::operatorAwayMessage(),
+            'finetunedModel' => ChatAi::currentFineTunedModel(),
+            'adapterInstalled' => \App\Core\ChatModel::adapterPath() !== null,
+            'trainingCount'=> ChatMessage::trainingPairCount(),
+            'cleanedCount' => ChatMessage::cleanedPairCount(),
+            'broadcasts'   => ChatBroadcast::log(50),
+            'tokenCount'   => count(OperatorToken::all()),
+            'latestApk'    => $this->latestApkVersion(),
+            'questionnaires' => ChatQuestionnaire::recent(20),
+            'liveChatMutes' => Database::run(
+                'SELECT id, email, chat_muted_until FROM users
+                 WHERE chat_muted_until IS NOT NULL
+                 ORDER BY chat_muted_until DESC'
+            )->fetchAll(),
+        ]);
+    }
+
+    /**
+     * JSON feed for the inbox list (auto-refresh). Returns the re-rendered
+     * list markup plus the counts so the tabs and the sidebar badge move
+     * without a full page reload.
+     */
+    public function inbox(): void
+    {
+        $q     = trim((string) $this->request->query('q', ''));
+        $mode  = (string) $this->request->query('mode', '');
+        $queue = $this->queueFilter();
+        $page  = max(1, (int) $this->request->query('page', 1));
+        $per   = 25;
+        $offset = ($page - 1) * $per;
+
+        [$whereSql, $params] = $this->conversationWhere($q, $mode, $queue);
+        $total = (int) Database::run(
+            'SELECT COUNT(*) FROM chat_conversations c JOIN users u ON u.id = c.user_id WHERE ' . $whereSql,
+            $params
+        )->fetchColumn();
+        $conversations = $this->conversationRows($whereSql, $params, $per, $offset);
+        $pages = max(1, (int) ceil($total / $per));
+        $selectedId = max(0, (int) $this->request->query('c', 0));
+        $filterQ = $q;
+        $filterMode = $mode;
+        $filterQueue = $queue;
+
+        ob_start();
+        require __DIR__ . '/../../views/admin/partials/chat_inbox_results.php';
+        $html = (string) ob_get_clean();
+
+        $this->json([
+            'ok'        => true,
+            'waiting'   => ChatMessage::adminWaitingCount(),
+            'total'     => $total,
+            'total_all' => (int) Database::run('SELECT COUNT(*) FROM chat_conversations')->fetchColumn(),
+            'html'      => $html,
+            'selected'  => $selectedId,
+        ]);
+    }
+
+    /**
+     * The queue filter. The inbox defaults to "waiting for reply" so an
+     * operator lands on the chats that need an answer; ?queue=all shows
+     * every conversation.
+     */
+    private function queueFilter(): string
+    {
+        $raw = $this->request->query('queue', null);
+        if ($raw === null) {
+            return 'unread';
+        }
+
+        return (string) $raw === 'unread' ? 'unread' : 'all';
+    }
+
+    /**
+     * Shared WHERE clause for the conversation list and its count.
+     *
+     * @return array{0:string,1:array<int,mixed>}
+     */
+    private function conversationWhere(string $q, string $mode, string $queue): array
+    {
         $where  = ['1 = 1'];
         $params = [];
 
@@ -55,16 +186,16 @@ class AdminChatController extends Controller
                           AND um.sender_role = 'user' AND um.id > c.operator_read_through_id) > 0";
         }
 
-        $whereSql = implode(' AND ', $where);
+        return [implode(' AND ', $where), $params];
+    }
 
-        $total = (int) Database::run(
-            'SELECT COUNT(*) FROM chat_conversations c JOIN users u ON u.id = c.user_id WHERE ' . $whereSql,
-            $params
-        )->fetchColumn();
-
-        // Waiting conversations sort first (longest wait first); everything
-        // else keeps the most-recently-active ordering.
-        $conversations = Database::run(
+    /**
+     * The conversation rows, waiting conversations first (longest wait
+     * first); everything else keeps the most-recently-active ordering.
+     */
+    private function conversationRows(string $whereSql, array $params, int $limit, int $offset): array
+    {
+        return Database::run(
             "SELECT c.*, u.email AS user_email,
                     (SELECT COUNT(*) FROM chat_messages m WHERE m.conversation_id = c.id) AS message_count,
                     (SELECT COUNT(*) FROM chat_messages m WHERE m.conversation_id = c.id AND m.sender_role = 'user') AS user_count,
@@ -78,44 +209,9 @@ class AdminChatController extends Controller
              FROM chat_conversations c JOIN users u ON u.id = c.user_id
              WHERE $whereSql
              ORDER BY (oldest_unread_at IS NULL) ASC, oldest_unread_at ASC, c.updated_at DESC
-             LIMIT $per OFFSET $offset",
+             LIMIT $limit OFFSET $offset",
             $params
         )->fetchAll();
-
-        $ai = ChatAi::ping();
-        $state = \App\Core\ChatSettings::all();
-
-        $this->viewAdmin('chat', [
-            'title'        => 'Chat Admin',
-            'conversations' => $conversations,
-            'total'        => $total,
-            'page'         => $page,
-            'pages'        => max(1, (int) ceil($total / $per)),
-            'filterQ'      => $q,
-            'filterMode'   => $mode,
-            'filterQueue'  => $queue,
-            'ai'           => $ai,
-            'state'        => $state,
-            'operatorOnline' => \App\Core\ChatSettings::operatorOnline(),
-            'awayMessage'  => \App\Core\ChatSettings::operatorAwayMessage(),
-            'finetunedModel' => \App\Core\ChatAi::currentFineTunedModel(),
-            'adapterInstalled' => \App\Core\ChatModel::adapterPath() !== null,
-            'trainingCount'=> ChatMessage::trainingPairCount(),
-            'cleanedCount' => ChatMessage::cleanedPairCount(),
-            'broadcasts'   => ChatBroadcast::log(50),
-            'tokenCount'   => count(OperatorToken::all()),
-            // The raw value of a token that was just created. It is shown
-            // ONCE - only its hash is stored - so it travels through the
-            // session and is handed to the page once.
-            'newToken'     => $this->takeNewToken(),
-            'latestApk'    => $this->latestApkVersion(),
-            'questionnaires' => ChatQuestionnaire::recent(20),
-            'liveChatMutes' => Database::run(
-                'SELECT id, email, chat_muted_until FROM users
-                 WHERE chat_muted_until IS NOT NULL
-                 ORDER BY chat_muted_until DESC'
-            )->fetchAll(),
-        ]);
     }
 
     /**
@@ -211,7 +307,8 @@ class AdminChatController extends Controller
             : false;
         $messages = \App\Models\ChatMessage::decorateMessages($messages, '/admin/chat/attachment');
 
-        $this->viewAdmin('chat_show', [
+        $embedMode = (int) $this->request->query('embed', 0) === 1;
+        $data = [
             'title'      => 'Chat #' . $id,
             'conversation' => $conv,
             'member_reply_enabled' => (int) ($conv['member_reply_enabled'] ?? 1),
@@ -221,7 +318,18 @@ class AdminChatController extends Controller
             // "Seen by the member" ticks: their own read pointer.
             'memberLastRead' => (int) ($conv['last_read_message_id'] ?? 0),
             'pinnedMessages' => ChatMessage::pinnedMessages($id),
-        ]);
+            'embed'      => $embedMode,
+        ];
+
+        if ($embedMode) {
+            // The inbox embeds the thread in its right-hand pane: render it
+            // without the admin chrome inside the inbox iframe.
+            extract($data);
+            require __DIR__ . '/../../views/admin/chat_embed.php';
+            return;
+        }
+
+        $this->viewAdmin('chat_show', $data);
     }
 
     /**
@@ -264,7 +372,7 @@ class AdminChatController extends Controller
         } else {
             $this->flash('success', 'Conversation mode set to ' . $mode . '.');
         }
-        $this->redirect('/admin/chat/' . $id);
+        $this->redirect($this->conversationUrl($id));
     }
 
     /** Message any user: open (or reuse) their conversation and send an operator message. */
@@ -301,7 +409,7 @@ class AdminChatController extends Controller
         );
 
         $this->flash('success', 'Message sent to ' . $user['email'] . '.');
-        $this->redirect('/admin/chat/' . $cid);
+        $this->redirect('/admin/chat?queue=all&c=' . $cid);
     }
 
     /** Toggle whether the member may reply in a conversation. */
@@ -328,7 +436,7 @@ class AdminChatController extends Controller
         );
 
         $this->flash('success', 'Member replies ' . ($enabled ? 'enabled' : 'disabled') . '.');
-        $this->redirect('/admin/chat/' . $id);
+        $this->redirect($this->conversationUrl($id));
     }
 
     /** Reply as the human operator (harvested into training data). */
@@ -345,19 +453,19 @@ class AdminChatController extends Controller
             $attachment = ChatMessage::storeAttachment($file);
             if ($attachment === null) {
                 $this->flash('error', 'Attachment could not be stored (unsupported file type).');
-                $this->redirect('/admin/chat/' . $id);
+                $this->redirect($this->conversationUrl($id));
                 return;
             }
         }
 
         if ($message === '' && $attachment === null) {
             $this->flash('error', 'Reply must be 1–' . ChatMessage::MAX_MESSAGE_LENGTH . ' characters.');
-            $this->redirect('/admin/chat/' . $id);
+            $this->redirect($this->conversationUrl($id));
             return;
         }
         if ($message !== '' && mb_strlen($message) > ChatMessage::MAX_MESSAGE_LENGTH) {
             $this->flash('error', 'Reply must be 1–' . ChatMessage::MAX_MESSAGE_LENGTH . ' characters.');
-            $this->redirect('/admin/chat/' . $id);
+            $this->redirect($this->conversationUrl($id));
             return;
         }
 
@@ -409,7 +517,20 @@ class AdminChatController extends Controller
         }
 
         $this->flash('success', 'Operator reply sent (message #' . $newId . ').');
-        $this->redirect('/admin/chat/' . $id);
+        $this->redirect($this->conversationUrl($id));
+    }
+
+    /** Whether the request came from the inbox's embedded thread frame. */
+    private function embedRequested(): bool
+    {
+        return (int) $this->request->query('embed', 0) === 1
+            || (int) $this->request->post('embed', 0) === 1;
+    }
+
+    /** Where a conversation action returns to (keeps the embed mode). */
+    private function conversationUrl(int $id): string
+    {
+        return '/admin/chat/' . $id . ($this->embedRequested() ? '?embed=1' : '');
     }
 
     /**
