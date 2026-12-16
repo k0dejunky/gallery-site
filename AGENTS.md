@@ -14,6 +14,13 @@ Plain-PHP 8.3 (no framework) gallery/membership site.
 - `docs/ROUND-4-PLAN.md` — the open/done improvement programme.
 - `docs/REDESIGN.md` — history only; the member-side redesign was rolled back.
 
+## Working style
+Delegate by default: split non-trivial work into sub-tasks and run as much as
+possible through sub-agents (`subagent` tool — `explore` for codebase reading,
+`general` for multi-step work), in parallel/background when independent, each
+given full context. Keep planning, integration/review, ambiguous decisions and
+strictly sequential shared steps (a deploy, DB cleanup) in the main session.
+
 ## Workflow (every change)
 1. Verify locally:
    - `php -l` every edited PHP file
