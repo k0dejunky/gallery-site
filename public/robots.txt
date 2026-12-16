@@ -58,3 +58,16 @@ Allow: /gallery/previews/
 # both carry exactly the same URLs.
 Sitemap: https://amethyst2213.com/sitemap.xml
 Sitemap: https://amethyst2213.com/videositemap.xml
+
+# Fet-Finder (app under /fetfinder)
+User-agent: *
+Allow: /fetfinder/
+Disallow: /fetfinder/admin
+Disallow: /fetfinder/settings
+Disallow: /fetfinder/messages
+Disallow: /fetfinder/notifications
+Disallow: /fetfinder/app/
+Disallow: /fetfinder/health
+Disallow: /fetfinder/age
+
+Sitemap: https://www.amethyst2213.com/fetfinder/sitemap.xml
