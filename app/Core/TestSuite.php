@@ -1865,8 +1865,11 @@ class TestSuite
                     $catId = (int) $pdo->lastInsertId();
 
                     // Two published galleries in it: one flagged, one not.
-                    $flagged = \App\Models\Gallery::create('PROBE fanart flagged ' . $suffix, 'scratch', 'images', 0, date('Y-m-d H:i:s'), false, true, false, true, false);
-                    $plain   = \App\Models\Gallery::create('PROBE fanart plain ' . $suffix, 'scratch', 'images', 0, date('Y-m-d H:i:s'), false, true, false, false, false);
+                    // NULL = published now (CURRENT_TIMESTAMP); a PHP date()
+                    // is on the CLI timezone, which on a box whose MySQL
+                    // session zone differs by hours would sit in the future.
+                    $flagged = \App\Models\Gallery::create('PROBE fanart flagged ' . $suffix, 'scratch', 'images', 0, null, false, true, false, true, false);
+                    $plain   = \App\Models\Gallery::create('PROBE fanart plain ' . $suffix, 'scratch', 'images', 0, null, false, true, false, false, false);
                     \App\Models\Gallery::setCategories($flagged, [$catId]);
                     \App\Models\Gallery::setCategories($plain, [$catId]);
 
