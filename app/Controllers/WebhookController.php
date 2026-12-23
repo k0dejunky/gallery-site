@@ -906,7 +906,17 @@ class WebhookController extends Controller
         if ($receipt === '') {
             $receipt = $saleId;
         }
-        $paidAt = (string) ($event['event_time'] ?? '');
+        // PayPal webhook payloads carry create_time, not event_time (the
+        // sale's resource.create_time is when the payment completed). Reading
+        // the missing event_time left $paidAt empty, which switched off
+        // renew()'s early-payment guard: the first PAYMENT.SALE.COMPLETED
+        // after activation then granted a second month and recorded a
+        // duplicate renewal charge for the same payment. Accept all three
+        // spellings so an API change cannot silently break this again.
+        $paidAt = (string) ($event['resource']['create_time']
+            ?? $event['create_time']
+            ?? $event['event_time']
+            ?? '');
 
         $result = Subscription::renew($subId, 'paypal:' . $saleId, $paidAt, $receipt);
 

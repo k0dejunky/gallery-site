@@ -437,6 +437,15 @@ else
     warn "gallery-headers.conf not found; skipping."
 fi
 
+log "Installing ModSecurity password exclusions (gallery-modsecurity.conf)..."
+if [[ -f "$INSTALL_DIR/config/gallery-modsecurity.conf" ]]; then
+    cp "$INSTALL_DIR/config/gallery-modsecurity.conf" /etc/apache2/conf-available/gallery-modsecurity.conf
+    a2enconf gallery-modsecurity.conf 2>/dev/null || true
+    ok "ModSecurity password exclusions installed."
+else
+    warn "gallery-modsecurity.conf not found; strong passwords may be blocked with a 403."
+fi
+
 log "Installing the origin-root files (robots.txt at the host root)..."
 if [[ -f "$INSTALL_DIR/config/gallery-root-files.conf" ]]; then
     cp "$INSTALL_DIR/config/gallery-root-files.conf" /etc/apache2/conf-available/gallery-root-files.conf
@@ -518,7 +527,11 @@ if [[ -d /etc/sudoers.d ]]; then
         chmod 440 /etc/sudoers.d/gallery-apply-cron
     fi
     if [[ -f "$INSTALL_DIR/bin/mail_admin.php" ]]; then
-        printf 'www-data ALL=(root) NOPASSWD: /usr/bin/php %s/bin/mail_admin.php\n' "$INSTALL_DIR" \
+        # mail_admin.php is always called with arguments (list / create <email>
+        # <password> / delete / password). Without the trailing " *" sudoers
+        # matches only an argument-less invocation, so every Mailboxes-page
+        # operation failed with "sudo: a password is required".
+        printf 'www-data ALL=(root) NOPASSWD: /usr/bin/php %s/bin/mail_admin.php *\n' "$INSTALL_DIR" \
             > /etc/sudoers.d/gallery-mail-admin
         chmod 440 /etc/sudoers.d/gallery-mail-admin
     fi

@@ -858,6 +858,42 @@ class Housekeeping
                 // 'already' | 'duplicate' | 'ignored': nothing to grant.
                 $summary['renew_noop']++;
             }
+
+            // Keep the paid-through date on PayPal's billing anchor. A charge
+            // that lands late (a processor retry, as happened on 6 Dec 2026)
+            // moved the local expiry forward by the same amount, so the next
+            // charge then arrived more than RENEWAL_WINDOW_DAYS before the
+            // stored expiry and renew() treated it as an early payment for
+            // the running term, leaving the member unpaid-for a period they
+            // had actually paid. For an ACTIVE agreement, next_billing_time
+            // IS the end of the current term.
+            $nextBilling = (string) ($sub['billing_info']['next_billing_time'] ?? '');
+            $nextTs      = $nextBilling !== '' ? strtotime($nextBilling) : false;
+
+            if ($nextTs !== false) {
+                $nextLocal = gmdate('Y-m-d H:i:s', $nextTs);
+                $aligned   = Database::run(
+                    "UPDATE subscriptions
+                     SET expires_at = ?, updated_at = updated_at
+                     WHERE id = ? AND status = 'active'
+                       AND (expires_at IS NULL OR ABS(TIMESTAMPDIFF(SECOND, expires_at, ?)) > 60)",
+                    [$nextLocal, $id, $nextLocal]
+                )->rowCount();
+
+                if ($aligned > 0) {
+                    $summary['aligned'] = ($summary['aligned'] ?? 0) + 1;
+                    \App\Models\AuditLog::record(
+                        (int) ($row['user_id'] ?? 0),
+                        'update',
+                        'subscription',
+                        $id,
+                        'Expiry aligned to PayPal next billing date ' . $nextBilling,
+                        null,
+                        ['paypal_subscription_id' => $paypalId, 'next_billing_time' => $nextBilling]
+                    );
+                    error_log('[paypal-reconcile] aligned ' . $ref . ' expiry to next billing ' . $nextBilling);
+                }
+            }
         }
 
         return $summary;
