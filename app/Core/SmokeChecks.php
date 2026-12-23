@@ -4418,6 +4418,58 @@ class SmokeChecks
                 : $bad(implode('; ', $problems));
         });
 
+        $add('smoke.money.payment_feed_reads_paid_at', 'Smoke · Money', 'The dashboard payment feed is dated by the charge ledger, not by a subscription row update', static function () use ($root, $read, $ok, $bad): array {
+            $stats = (string) $read($root . '/app/Models/Stats.php');
+            $sub   = (string) $read($root . '/app/Models/Subscription.php');
+            $problems = [];
+
+            $at = strpos($stats, 'function feed(');
+            if ($at === false) {
+                $problems[] = 'Stats::feed() is missing';
+            } else {
+                $end  = strpos($stats, "\n    }\n", $at);
+                $body = substr($stats, $at, ($end === false ? 5000 : $end - $at));
+                if (strpos($body, 'FROM subscription_charges c') === false) {
+                    $problems[] = 'the payment feed must read subscription_charges';
+                }
+                if (strpos($body, 'ORDER BY s.updated_at DESC') !== false
+                    || strpos($body, "=> \$s['updated_at']") !== false) {
+                    $problems[] = 'the payment feed is back to dating payments by subscriptions.updated_at';
+                }
+                if (strpos($body, "=> \$s['paid_at']") === false) {
+                    $problems[] = 'the payment feed must date payments by paid_at';
+                }
+            }
+
+            $renewAt = strpos($sub, 'function renew(');
+            if ($renewAt === false) {
+                $problems[] = 'Subscription::renew() is missing';
+            } else {
+                $end       = strpos($sub, "\n    }\n", $renewAt);
+                $renewBody = substr($sub, $renewAt, ($end === false ? 8000 : $end - $renewAt));
+                $earlyAt   = strpos($renewBody, '$paidTs < $oldTs - (self::RENEWAL_WINDOW_DAYS * 86400)');
+                $earlyEnd  = $earlyAt === false ? false : strpos($renewBody, "return 'already';", $earlyAt);
+                if ($earlyAt === false || $earlyEnd === false) {
+                    $problems[] = 'the early-payment branch of renew() is missing';
+                } else {
+                    $early = substr($renewBody, $earlyAt, $earlyEnd - $earlyAt);
+                    if (strpos($early, 'self::recordPayment(') !== false) {
+                        $problems[] = 'the early-payment branch must not bump periods_granted through recordPayment()';
+                    }
+                    if (strpos($early, 'updated_at = updated_at') === false) {
+                        $problems[] = 'the early-payment branch moves updated_at, which the dashboard reads as a payment date';
+                    }
+                }
+                if (strpos($renewBody, 'self::recordPayment($id, $paymentKey, $receiptNumber);') === false) {
+                    $problems[] = 'the approvable path of renew() must still record its payment';
+                }
+            }
+
+            return $problems === []
+                ? $ok('the feed reads the charge ledger and an early payment is bookkeeping only')
+                : $bad(implode('; ', $problems));
+        });
+
         $add('smoke.money.recurring_is_monthly_members_only', 'Smoke · Money', 'Monthly recurring and subscription revenue count active paid monthly memberships on member accounts', static function () use ($root, $read, $ok, $bad): array {
             // The owner's definition (Nov 17 2026): monthly plans only, real
             // member accounts only. A yearly plan, a lifetime plan, a free

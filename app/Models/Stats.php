@@ -405,18 +405,22 @@ class Stats
             ];
         }
 
+        // Payments come from the charge ledger, dated by when the money moved.
+        // subscriptions.updated_at is not a payment date: any bookkeeping
+        // touch (a reconciliation key, a pause, an admin edit) moves it.
         foreach (Database::run(
-            "SELECT s.id, s.user_id, s.transaction_ref, s.updated_at, u.email, p.name AS plan
-             FROM subscriptions s
-             LEFT JOIN users u ON u.id = s.user_id
+            "SELECT c.subscription_id, c.user_id, c.paid_at, u.email, p.name AS plan
+             FROM subscription_charges c
+             JOIN subscriptions s ON s.id = c.subscription_id
+             LEFT JOIN users u ON u.id = c.user_id
              LEFT JOIN plans p ON p.id = s.plan_id
-             WHERE s.status = 'active' AND " . Subscription::notPendingSql() . "
-             ORDER BY s.updated_at DESC LIMIT 5"
+             WHERE c.amount > 0
+             ORDER BY c.paid_at DESC, c.id DESC LIMIT 5"
         )->fetchAll() as $s) {
             $items[] = [
                 'type' => 'payment',
                 'text' => 'Payment: ' . ($s['email'] ?? 'user#' . $s['user_id']) . ' — ' . $s['plan'],
-                'at'   => $s['updated_at'],
+                'at'   => $s['paid_at'],
                 'link' => '/admin/users/' . (int) $s['user_id'],
             ];
         }

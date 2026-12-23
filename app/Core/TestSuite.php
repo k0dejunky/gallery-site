@@ -758,13 +758,27 @@ class TestSuite
 
                     // 3. A payment dated BEFORE the term ends belongs to the
                     //    term that is already granted: it must not add one.
+                    //    Recording it is bookkeeping only: it must not bump
+                    //    periods_granted or updated_at (the dashboard reads
+                    //    updated_at as the date of the latest payment).
+                    Database::run(
+                        "UPDATE subscriptions SET periods_granted = 2, updated_at = '2001-01-02 03:04:05' WHERE id = ?",
+                        [$subId]
+                    );
+                    $beforeEarly = Database::run(
+                        'SELECT periods_granted, updated_at FROM subscriptions WHERE id = ?', [$subId]
+                    )->fetch();
                     $early = date('Y-m-d H:i:s', strtotime($after) - (20 * 86400));
                     $earlyResult = \App\Models\Subscription::renew($subId, 'paypal:SALE-2', $early, 'RCPT-2');
-                    $afterEarly = (string) Database::run(
-                        'SELECT expires_at FROM subscriptions WHERE id = ?', [$subId]
-                    )->fetchColumn();
-                    if ($earlyResult !== 'already' || $afterEarly !== $after) {
+                    $afterEarlyRow = Database::run(
+                        'SELECT expires_at, periods_granted, updated_at FROM subscriptions WHERE id = ?', [$subId]
+                    )->fetch();
+                    if ($earlyResult !== 'already' || (string) $afterEarlyRow['expires_at'] !== $after) {
                         return ['pass' => false, 'detail' => 'an early payment granted a period (' . $earlyResult . ')'];
+                    }
+                    if ((int) $afterEarlyRow['periods_granted'] !== (int) $beforeEarly['periods_granted']
+                        || (string) $afterEarlyRow['updated_at'] !== (string) $beforeEarly['updated_at']) {
+                        return ['pass' => false, 'detail' => 'recording an early payment moved the period counter or updated_at'];
                     }
 
                     // 4. A payment with no id at all cannot be told from a
@@ -2541,6 +2555,70 @@ class TestSuite
                                 'kinds' => $kinds, 'sum' => $sum,
                             ]),
                     ];
+                } finally {
+                    if ($own && $pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+                }
+            } catch (\Throwable $ex) {
+                return ['pass' => false, 'detail' => $ex->getMessage()];
+            }
+        });
+
+        $add('db.payment_feed_reads_the_ledger', 'Database', 'the dashboard payment feed is dated by the charge, not by subscriptions.updated_at', function () {
+            try {
+                if (Database::connection()->getAttribute(\PDO::ATTR_DRIVER_NAME) !== 'mysql') {
+                    return ['pass' => true, 'detail' => 'sqlite driver: nothing to prove'];
+                }
+
+                $pdo = Database::connection();
+                $own = !$pdo->inTransaction();
+                if ($own) {
+                    $pdo->beginTransaction();
+                }
+
+                try {
+                    $suffix = bin2hex(random_bytes(4));
+                    $userId = self::scratchUserId('feed-' . $suffix);
+                    $email  = (string) Database::run('SELECT email FROM users WHERE id = ?', [$userId])->fetchColumn();
+
+                    Database::run(
+                        "INSERT INTO plans (name, slug, price, billing_cycle, description, sort_order, level, active)
+                         VALUES (?, ?, 7.77, 'monthly', 'probe', 0, 1, 1)",
+                        ['PROBE feed ' . $suffix, 'probe-feed-' . $suffix]
+                    );
+                    $planId = (int) $pdo->lastInsertId();
+
+                    // updated_at is deliberately LATER than paid_at: a
+                    // bookkeeping touch (like the PayPal reconciler's) must
+                    // not make the feed claim a payment happened then.
+                    Database::run(
+                        "INSERT INTO subscriptions (user_id, plan_id, status, price_paid, access_level, transaction_ref, starts_at, expires_at, created_at, updated_at)
+                         VALUES (?, ?, 'active', 7.77, 1, ?, '2098-01-01 00:00:00', '2098-02-01 00:00:00', '2098-01-01 00:00:00', '2098-06-07 08:09:10')",
+                        [$userId, $planId, 'PROBE-FEED-' . $suffix]
+                    );
+                    $subId = (int) $pdo->lastInsertId();
+                    Database::run(
+                        "INSERT INTO subscription_charges (subscription_id, user_id, amount, currency, gateway, reference, kind, paid_at)
+                         VALUES (?, ?, 7.77, 'USD', 'manual', ?, 'initial', '2098-01-02 03:04:05')",
+                        [$subId, $userId, 'manual:' . $subId]
+                    );
+
+                    $foundAt = null;
+                    foreach (\App\Models\Stats::feed(50) as $item) {
+                        if (($item['type'] ?? '') === 'payment'
+                            && ($item['text'] ?? '') === 'Payment: ' . $email . ' — PROBE feed ' . $suffix) {
+                            $foundAt = (string) $item['at'];
+                            break;
+                        }
+                    }
+
+                    if ($foundAt !== '2098-01-02 03:04:05') {
+                        return ['pass' => false, 'detail' => 'the feed payment is dated ' . json_encode($foundAt)
+                            . ', expected 2098-01-02 03:04:05 (the charge paid_at, not updated_at 2098-06-07 08:09:10)'];
+                    }
+
+                    return ['pass' => true, 'detail' => 'the feed payment is dated by subscription_charges.paid_at'];
                 } finally {
                     if ($own && $pdo->inTransaction()) {
                         $pdo->rollBack();

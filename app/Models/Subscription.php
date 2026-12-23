@@ -893,7 +893,13 @@ class Subscription
             if ($paidTs !== false && $paidTs < $oldTs - (self::RENEWAL_WINDOW_DAYS * 86400)) {
                 // Remember the payment so its replay is a no-op, but grant
                 // nothing: the term it paid for is the one that is running.
-                self::recordPayment($id, $paymentKey, $receiptNumber);
+                // Bookkeeping only - do NOT bump periods_granted (no period
+                // was granted) and leave updated_at alone (the admin
+                // dashboard used to read it as the latest payment date).
+                Database::run(
+                    'UPDATE subscriptions SET last_payment_ref = ?, updated_at = updated_at WHERE id = ?',
+                    [$paymentKey, $id]
+                );
                 return 'already';
             }
         }
