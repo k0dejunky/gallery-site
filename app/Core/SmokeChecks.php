@@ -11758,6 +11758,42 @@ $add('smoke.ap.wall_promotion', 'Smoke · Auto Poster', 'Successful recommendati
                     . ($setBased ? '' : ' (and the set-based form is missing)'));
         });
 
+        $add('smoke.system.schema_diff_parser', 'Smoke · System page', 'Schema health ignores comment semicolons and REFERENCES continuation lines', static function () use ($root, $read, $ok, $bad): array {
+            require_once $root . '/app/Core/SchemaDiff.php';
+            $problems = [];
+
+            $sample = "CREATE TABLE `t` (\n"
+                . "  id INT,\n"
+                . "  -- a comment; with a semicolon and a ) paren\n"
+                . "  name VARCHAR(10),\n"
+                . "  FOREIGN KEY (id)\n"
+                . "      REFERENCES other(id) ON DELETE CASCADE\n"
+                . ");\n";
+            $parsed = \App\Core\SchemaDiff::parseSchema($sample);
+            if (($parsed['t'] ?? null) !== ['id' => true, 'name' => true]) {
+                $problems[] = 'the parser must ignore comment semicolons and REFERENCES lines';
+            }
+
+            $schema = \App\Core\SchemaDiff::parseSchema((string) $read($root . '/schema.sql'));
+            foreach ([
+                ['search_stats', 'found'], ['search_stats', 'dismissed'], ['search_stats', 'user_id'], ['search_stats', 'created_at'],
+                ['live_sessions', 'paused_at'], ['live_sessions', 'live_notified_at'],
+            ] as [$table, $col]) {
+                if (empty($schema[$table][$col])) {
+                    $problems[] = 'schema.sql ' . $table . '.' . $col . ' was not parsed';
+                }
+            }
+
+            $ctrl = (string) $read($root . '/app/Controllers/SystemController.php');
+            if (strpos($ctrl, 'SchemaDiff::parseSchema(') === false || strpos($ctrl, "'schema-diff-v2'") === false) {
+                $problems[] = 'SystemController must use SchemaDiff and the v2 cache key';
+            }
+
+            return $problems === []
+                ? $ok('schema parser handles comments + REFERENCES, cache v2 used')
+                : $bad(implode('; ', array_slice($problems, 0, 6)));
+        });
+
         $add('smoke.system.size_query_cached', 'Smoke · System page', 'information_schema reads go through one cached reader', static function () use ($root, $ok, $bad): array {
             $db = (string) file_get_contents("$root/app/Core/Database.php");
 

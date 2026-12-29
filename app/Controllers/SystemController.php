@@ -1625,14 +1625,17 @@ BASH;
         // schema.sql - 83 queries on production - and the answer only
         // changes when a migration runs. It is cached for an hour, and the
         // cache is dropped by the housekeeping after every migration.
-        $cached = $this->cachedValue('schema-diff', 3600);
+        // v2: the v1 parser split on semicolons inside comments and counted
+        // REFERENCES continuation lines as a column; both produced phantom
+        // drift. A new key makes an already-cached bad diff fall out at once.
+        $cached = $this->cachedValue('schema-diff-v2', 3600);
         if ($cached !== null) {
             return $cached;
         }
 
         $result = $this->computeSchemaDiff();
 
-        $this->storeValue('schema-diff', $result, 3600);
+        $this->storeValue('schema-diff-v2', $result, 3600);
 
         return $result;
     }
@@ -1677,32 +1680,7 @@ BASH;
             return [];
         }
 
-        $wanted = [];
-        // Name capture must not be greedy or it backtracks down to a single
-        // letter of the table name; body runs to the last ')' before ';'.
-        preg_match_all(
-            '/CREATE TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+`?([A-Za-z0-9_]+)`?\s*\(([^;]*)\)\s*[^;]*;/is',
-            $sql,
-            $tables,
-            PREG_SET_ORDER
-        );
-
-        foreach ($tables as $table) {
-            $name = $table[1];
-            $cols = [];
-
-            foreach (explode("\n", $table[2]) as $line) {
-                $line = trim(trim($line), ",");
-                if ($line === '' || preg_match('/^(PRIMARY|UNIQUE|KEY|INDEX|CONSTRAINT|FULLTEXT|SPATIAL|CHECK|FOREIGN)\b/i', $line)) {
-                    continue;
-                }
-                if (preg_match('/^`?([A-Za-z0-9_]+)`?\s+/', $line, $m)) {
-                    $cols[strtolower($m[1])] = true;
-                }
-            }
-
-            $wanted[strtolower($name)] = $cols;
-        }
+        $wanted = \App\Core\SchemaDiff::parseSchema($sql);
 
         $liveTables = Database::run('SHOW TABLES')->fetchAll(\PDO::FETCH_COLUMN);
         $liveTableNames = array_flip(array_map('strtolower', (array) $liveTables));
