@@ -281,6 +281,7 @@ if (!empty($_SESSION['impersonator_id'])) {
                 <span class="spacer"></span>
                 <div class="nav-links" id="nav-links-id">
                 <?php if ($user !== null): ?>
+                    <a class="btn btn-sm btn-outline" href="<?= url('/creator') ?>">Creator profile</a>
                     <a class="btn btn-sm btn-outline" href="<?= url('/settings') ?>" data-se-move-key="top-settings">Settings</a>
                     <form class="inline" method="post" action="<?= url('/logout') ?>" data-se-move-key="top-logout">
                         <?= csrf_field() ?>
@@ -293,6 +294,7 @@ if (!empty($_SESSION['impersonator_id'])) {
                     <a class="btn btn-sm btn-outline" href="<?= url('/galleries') ?>">Galleries</a>
                     <a class="btn btn-sm btn-outline" href="<?= url('/galleries?type=videos') ?>">Videos</a>
                     <a class="btn btn-sm btn-outline" href="<?= url('/fan-art') ?>">Fan Art</a>
+                    <a class="btn btn-sm btn-outline" href="<?= url('/creator') ?>">Creator</a>
                     <a class="btn btn-sm btn-outline" href="<?= url('/membership') ?>">Membership</a>
                     <?php if (!$isLoginPage): ?>
                         <a class="btn btn-sm" href="<?= url('/login') ?>">Login</a>
@@ -389,6 +391,8 @@ if (!empty($_SESSION['impersonator_id'])) {
                      'active' => $currentContent === 'sfw'],
                     ['key' => 'pub-fanart', 'label' => 'Fan Art', 'href' => '/fan-art', 'icon' => 'sparkle',
                      'active' => strpos($currentPath, url('/fan-art')) === 0],
+                    ['key' => 'pub-creator', 'label' => 'Creator profile', 'href' => '/creator', 'icon' => 'user',
+                     'active' => strpos($currentPath, url('/creator')) === 0],
                     ['key' => 'pub-membership', 'label' => 'Membership', 'href' => '/membership', 'icon' => 'card',
                      'active' => strpos($currentPath, url('/membership')) === 0],
                 ],
@@ -436,6 +440,8 @@ if (!empty($_SESSION['impersonator_id'])) {
             [
                 'label' => 'Community',
                 'items' => [
+                    ['key' => 'pub-creator', 'label' => 'Creator profile', 'href' => '/creator', 'icon' => 'user',
+                     'active' => strpos($currentPath, url('/creator')) === 0],
                     ['key' => 'pub-wall', 'label' => 'Wall', 'href' => '/wall', 'icon' => 'users',
                      'active' => strpos($currentPath, url('/wall')) === 0,
                      'badge' => $navWallUnread > 0 ? $navWallUnread : 0,
@@ -650,6 +656,33 @@ if (!empty($_SESSION['impersonator_id'])) {
                         Sign out
                     </button>
                 </form>
+            </li>
+        </ul>
+        <?php else: ?>
+        <ul>
+            <li>
+                <a href="<?= url('/galleries') ?>">
+                    <span class="mnav-ico"><?= $icon('image') ?></span>
+                    Galleries
+                </a>
+            </li>
+            <li>
+                <a href="<?= url('/fan-art') ?>">
+                    <span class="mnav-ico"><?= $icon('sparkle') ?></span>
+                    Fan Art
+                </a>
+            </li>
+            <li>
+                <a href="<?= url('/creator') ?>">
+                    <span class="mnav-ico"><?= $icon('user') ?></span>
+                    Creator profile
+                </a>
+            </li>
+            <li>
+                <a href="<?= url('/membership') ?>">
+                    <span class="mnav-ico"><?= $icon('card') ?></span>
+                    Membership
+                </a>
             </li>
         </ul>
         <?php endif; ?>

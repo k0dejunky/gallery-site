@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Core\Cache;
 use App\Core\Controller;
+use App\Models\SiteProfile;
 use App\Models\Theme;
 
 /**
@@ -151,6 +152,38 @@ class AssetController extends Controller
 
         // The name is random and the bytes never change under it, so the
         // response is immutable.
+        header('Content-Type: ' . mime_for_extension($name));
+        header('Content-Length: ' . (string) filesize($path));
+        header('Cache-Control: public, max-age=31536000, immutable');
+        header('X-Content-Type-Options: nosniff');
+
+        readfile($path);
+    }
+
+    /**
+     * The creator profile's avatar image.
+     *
+     * Avatars are copied into storage/profile under a random avatar-<hex>
+     * name (outside uploads/, so the orphan scanner never touches them) and
+     * served here. Only the generated name shape is accepted, so this endpoint
+     * can never read another file in storage/.
+     */
+    public function creatorAvatar(string $file): void
+    {
+        $name = basename($file);
+
+        if ($name === '' || $name !== $file
+            || preg_match(SiteProfile::AVATAR_PATTERN, $name) !== 1) {
+            http_response_code(404);
+            return;
+        }
+
+        $path = SiteProfile::avatarDir() . '/' . $name;
+        if (!is_file($path) || !is_readable($path)) {
+            http_response_code(404);
+            return;
+        }
+
         header('Content-Type: ' . mime_for_extension($name));
         header('Content-Length: ' . (string) filesize($path));
         header('Cache-Control: public, max-age=31536000, immutable');

@@ -1501,8 +1501,9 @@ class SmokeChecks
             // queues, 17 + 16; their error border is a PHP-chosen class, and each
             // proposal card keeps padding:1rem inline - the gutter rule again)
             // -> 323 (subscriptions 13 and the operator tokens page 12; the
-            // token box keeps its inline radius).
-            $limit = 323;
+            // token box keeps its inline radius) -> 312 (the creator profile
+            // admin form's 11 styles became .cp-* classes).
+            $limit = 312;
             $count = 0;
             $files = array_merge(glob($root . '/views/*.php') ?: [], glob($root . '/views/*/*.php') ?: []);
             foreach ($files as $file) {
@@ -6136,6 +6137,68 @@ class SmokeChecks
                 : $bad(implode('; ', $problems));
         });
 
+        $add('smoke.creator.avatar_and_discovery', 'Smoke · Creator', 'The creator profile has a working avatar and is linked for visitors and members', static function () use ($root, $read, $ok, $bad): array {
+            $model  = (string) $read($root . '/app/Models/SiteProfile.php');
+            $ctrl   = (string) $read($root . '/app/Controllers/CreatorProfileController.php');
+            $asset  = (string) $read($root . '/app/Controllers/AssetController.php');
+            $routes = (string) $read($root . '/config/routes.php');
+            $view   = (string) $read($root . '/views/creator/profile.php');
+            $admin  = (string) $read($root . '/views/admin/creator_profile.php');
+            $layout = (string) $read($root . '/views/layout.php');
+            $footer = (string) $read($root . '/views/partials/footer.php');
+            $home   = (string) $read($root . '/views/home.php');
+            $css    = (string) $read($root . '/public/assets/css/user.css');
+            $problems = [];
+
+            foreach (['function avatarUrl(', 'function resolveAvatarInput(', 'function storeAvatarUpload(', 'function storedAvatarName(', 'function deleteStoredAvatar('] as $needle) {
+                if (strpos($model, $needle) === false) {
+                    $problems[] = 'SiteProfile is missing ' . $needle;
+                }
+            }
+            if (strpos($asset, 'function creatorAvatar(') === false) {
+                $problems[] = 'AssetController must serve uploaded avatars';
+            }
+            if (strpos($asset, 'SiteProfile::AVATAR_PATTERN') === false) {
+                $problems[] = 'the avatar endpoint must only accept generated avatar names';
+            }
+            if (strpos($routes, "'/creator/avatar/{file}', 'AssetController@creatorAvatar'") === false) {
+                $problems[] = 'the avatar route is missing';
+            }
+            if (strpos($view, 'SiteProfile::avatarUrl(') === false) {
+                $problems[] = 'the creator page must render the resolved avatar URL';
+            }
+            if (strpos($view, 'class="creator-avatar"') === false) {
+                $problems[] = 'the creator page is missing the avatar element';
+            }
+            if (strpos($view, 'style="') !== false) {
+                $problems[] = 'the creator page must not carry inline styles';
+            }
+            if (strpos($css, '.creator-avatar') === false) {
+                $problems[] = 'user.css must style .creator-avatar';
+            }
+            if (strpos($admin, 'enctype="multipart/form-data"') === false || strpos($admin, 'name="avatar_file"') === false) {
+                $problems[] = 'the admin profile form needs an avatar upload input';
+            }
+            if (strpos($ctrl, 'SiteProfile::storeAvatarUpload(') === false || strpos($ctrl, 'SiteProfile::resolveAvatarInput(') === false) {
+                $problems[] = 'the controller must handle uploads and pasted avatar links';
+            }
+            if (substr_count($layout, "'key' => 'pub-creator'") < 2) {
+                $problems[] = 'the guest and member rails must both link the creator profile';
+            }
+            if (strpos($layout, "url('/creator')") === false) {
+                $problems[] = 'the layout must link the creator profile';
+            }
+            if (strpos($footer, "url('/creator')") === false) {
+                $problems[] = 'the footer must link the creator profile';
+            }
+            if (strpos($home, "url('/creator')") === false) {
+                $problems[] = 'the home page must link the creator profile';
+            }
+
+            return $problems === []
+                ? $ok('avatar upload/resolve + profile links present')
+                : $bad(implode('; ', array_slice($problems, 0, 8)));
+        });
         $add('smoke.seo.found', 'Smoke · SEO', 'The pages describe themselves', static function () use ($root, $read, $ok, $bad): array {
             // The site was crawlable but thin: the sitemap covered 178 of
             // ~2,700 URLs, 27 of its 111 category pages had no gallery in

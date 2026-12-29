@@ -53,13 +53,43 @@ class CreatorProfileController extends Controller
             }
         }
 
+        // The avatar has three inputs: an uploaded file (preferred), an
+        // existing avatar kept as-is, or a pasted URL / media filename / link
+        // to one of the site's image pages (copied into a public avatar file).
+        $current = SiteProfile::all();
+        $avatar  = trim((string) $this->request->input('avatar'));
+
+        $upload    = $_FILES['avatar_file'] ?? null;
+        $hasUpload = is_array($upload)
+            && (int) ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+
+        if ($hasUpload) {
+            $result = SiteProfile::storeAvatarUpload($upload);
+        } elseif ((string) $this->request->post('remove_avatar', '') === '1') {
+            $result = ['value' => '', 'error' => null];
+        } else {
+            $result = SiteProfile::resolveAvatarInput($avatar);
+        }
+
+        if ($result['error'] !== null) {
+            $this->flash('error', $result['error']);
+            $this->redirect('/admin/profile');
+        }
+
+        $avatar = $result['value'];
+
         SiteProfile::update(
             $this->request->input('display_name', 'Amethyst'),
             $this->request->input('tagline'),
             $this->request->input('bio'),
-            $this->request->input('avatar'),
+            $avatar,
             $links
         );
+
+        $previousAvatar = (string) ($current['avatar'] ?? '');
+        if ($previousAvatar !== $avatar) {
+            SiteProfile::deleteStoredAvatar($previousAvatar);
+        }
 
         AuditLog::record(
             (int) $user['id'],

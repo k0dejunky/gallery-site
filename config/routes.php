@@ -27,6 +27,7 @@ return [
     ['GET', '/images', 'GalleryController@indexType'],
     ['GET', '/videos', 'GalleryController@indexType'],
     ['GET', '/galleries/category/{slug}', 'GalleryController@category'],
+    ['GET', '/creator/avatar/{file}', 'AssetController@creatorAvatar'],
     ['GET', '/creator', 'CreatorProfileController@show'],
     // Tag filter must precede the /galleries/{id} wildcard or "tag" is read as an id.
     ['GET', '/galleries/tag/{slug}', 'TagController@index'],

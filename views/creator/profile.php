@@ -7,6 +7,7 @@ $metaDescription = trim((string) ($profile['tagline'] ?? '')) !== ''
     ? (string) $profile['tagline'] . ' — ' . config('app.site_name')
     : (string) config('app.site_name') . ' — curated galleries of original photos and videos.';
 $ogType = 'profile';
+$avatarUrl = \App\Models\SiteProfile::avatarUrl($profile);
 ?>
 
 <div class="favorites-hero">
@@ -18,18 +19,15 @@ $ogType = 'profile';
 </div>
 
 <section class="favorites-section">
-    <?php if (!empty($profile['avatar'])): ?>
+    <?php if ($avatarUrl !== ''): ?>
         <?php /* Only a safe URL is ever rendered (the model filters it too).
-               The avatar is either a full https:// URL or a stored filename. */ ?>
-        <?php $avatarUrl = \App\Models\SiteProfile::safeUrl((string) $profile['avatar'], ['https']);
-        $avatarUrl = $avatarUrl === ''
-            ? ''
-            : (preg_match('#^https://#i', $avatarUrl) ? $avatarUrl : file_url($avatarUrl)); ?>
-        <img src="<?= e($avatarUrl) ?>" alt="" style="max-width:180px;border-radius:12px;margin-bottom:1rem;">
+               A generated avatar is served by /creator/avatar/..., an
+               external image must be https://. */ ?>
+        <img class="creator-avatar" src="<?= e($avatarUrl) ?>" alt="<?= e(($profile['display_name'] ?: 'Creator') . ' avatar') ?>" width="160" height="160" loading="lazy">
     <?php endif; ?>
 
     <?php if ($profile['bio'] !== ''): ?>
-        <p style="white-space:pre-line;"><?= e($profile['bio']) ?></p>
+        <p class="creator-bio"><?= e($profile['bio']) ?></p>
     <?php else: ?>
         <p class="muted">This creator hasn&rsquo;t written their bio yet.</p>
     <?php endif; ?>

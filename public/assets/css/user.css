@@ -1735,3 +1735,7 @@ body:not(.admin-theme) .settings-card-accent{border-left:4px solid var(--btn-bg)
 .gift-shop{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;margin:1rem 0;}
 .gift-plan{display:flex;flex-direction:column;}
 .gift-plan .cc-block{margin-top:auto;}
+
+/* Creator profile avatar + bio */
+.creator-avatar{display:block;width:160px;height:160px;max-width:100%;object-fit:cover;border-radius:50%;margin-bottom:1rem;border:2px solid var(--border,#2a1638);background:var(--surface-2,#150a1d);}
+.creator-bio{white-space:pre-line;}

@@ -4277,3 +4277,21 @@ th.adm-inline-pending {
     .admin-theme .admin-main .ci-frame { height: calc(100dvh - 200px); min-height: 420px; }
     .admin-theme .admin-main .ci-list { max-height: none; }
 }
+
+/* ---------- Creator profile page -----------------------------------------
+   views/admin/creator_profile.php moved off its inline styles. */
+.admin-theme .admin-main .cp-form { max-width:720px; }
+.admin-theme .admin-main .cp-field { margin:0 0 1rem; }
+.admin-theme .admin-main .cp-field > label { display:block; font-weight:600; margin-bottom:.3rem; }
+.admin-theme .admin-main .cp-input { width:100%; box-sizing:border-box; }
+.admin-theme .admin-main .cp-hint { display:block; margin-top:.3rem; font-size:.82rem; }
+.admin-theme .admin-main .cp-avatar-row { display:flex; gap:1rem; align-items:flex-start; flex-wrap:wrap; }
+.admin-theme .admin-main .cp-avatar-preview { width:120px; height:120px; object-fit:cover; border-radius:12px; border:1px solid var(--adm-border); background:var(--adm-surface-2); flex:none; }
+.admin-theme .admin-main .cp-avatar-empty { width:120px; height:120px; display:grid; place-items:center; border:1px dashed var(--adm-border-strong); border-radius:12px; color:var(--adm-text-dim); font-size:.8rem; flex:none; text-align:center; padding:.5rem; box-sizing:border-box; }
+.admin-theme .admin-main .cp-avatar-fields { flex:1; min-width:220px; }
+.admin-theme .admin-main .cp-check { display:flex; gap:.4rem; align-items:center; font-size:.85rem; margin-top:.5rem; }
+.admin-theme .admin-main .cp-links { margin-bottom:.5rem; }
+.admin-theme .admin-main .cp-link-row { display:flex; gap:.5rem; margin-bottom:.4rem; }
+.admin-theme .admin-main .cp-link-label { width:180px; }
+.admin-theme .admin-main .cp-link-url { flex:1; min-width:180px; }
+.admin-theme .admin-main .cp-actions { margin-top:1rem; }

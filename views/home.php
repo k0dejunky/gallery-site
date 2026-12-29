@@ -58,6 +58,7 @@ $tags            = (array) ($tags ?? []);
             <a class="pill" href="<?= url('/galleries') ?>">All galleries</a>
             <a class="pill" href="<?= url('/galleries?type=videos') ?>">Videos</a>
             <a class="pill" href="<?= url('/galleries?content=sfw') ?>">Safe for work</a>
+            <a class="pill" href="<?= url('/creator') ?>">Meet the creator</a>
         </div>
     </div>
 </div>
