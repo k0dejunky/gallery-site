@@ -6199,6 +6199,49 @@ class SmokeChecks
                 ? $ok('avatar upload/resolve + profile links present')
                 : $bad(implode('; ', array_slice($problems, 0, 8)));
         });
+        $add('smoke.creator.editorial_layout', 'Smoke · Creator', 'The creator profile uses the editorial spotlight layout with live shelves', static function () use ($root, $read, $ok, $bad): array {
+            $ctrl   = (string) $read($root . '/app/Controllers/CreatorProfileController.php');
+            $model  = (string) $read($root . '/app/Models/Gallery.php');
+            $view   = (string) $read($root . '/views/creator/profile.php');
+            $css    = (string) $read($root . '/public/assets/css/user.css');
+            $problems = [];
+
+            if (strpos($ctrl, "Gallery::paginate(1, 6, ['type' => 'images'])") === false) {
+                $problems[] = 'the creator page must load the latest galleries shelf';
+            }
+            if (strpos($ctrl, "Gallery::paginate(1, 4, ['type' => 'videos'])") === false) {
+                $problems[] = 'the creator page must load the latest videos shelf';
+            }
+            if (strpos($ctrl, 'Gallery::preloadCards(') === false) {
+                $problems[] = 'the shelves must preload their card covers and categories';
+            }
+            if (strpos($ctrl, 'Gallery::publicCount()') === false || strpos($model, 'function publicCount(') === false) {
+                $problems[] = 'the stats need Gallery::publicCount()';
+            }
+            if (strpos($view, "partials/gallery_card.php") === false) {
+                $problems[] = 'the shelves must use the shared gallery card';
+            }
+            if (strpos($view, 'public_file_url(') === false) {
+                $problems[] = 'the hero mosaic must use the public blurred cover variants';
+            }
+            foreach (['creator-hero', 'creator-portrait-frame', 'creator-avatar', 'creator-tagline', 'creator-stats', 'creator-shelf', 'creator-grid', 'creator-cta'] as $class) {
+                if (strpos($view, $class) === false) {
+                    $problems[] = 'the creator view is missing ' . $class;
+                }
+            }
+            if (strpos($view, 'style="') !== false) {
+                $problems[] = 'the creator view must not carry inline styles';
+            }
+            foreach (['.creator-hero{', '.creator-hero-inner{', '.creator-stats{', '.creator-grid{', '.creator-cta{', '.creator-grid .card-expand-btn'] as $selector) {
+                if (strpos($css, $selector) === false) {
+                    $problems[] = 'user.css is missing ' . $selector;
+                }
+            }
+
+            return $problems === []
+                ? $ok('editorial hero, stats, shelves and CTA present and wired to live data')
+                : $bad(implode('; ', array_slice($problems, 0, 8)));
+        });
         $add('smoke.seo.found', 'Smoke · SEO', 'The pages describe themselves', static function () use ($root, $read, $ok, $bad): array {
             // The site was crawlable but thin: the sitemap covered 178 of
             // ~2,700 URLs, 27 of its 111 category pages had no gallery in

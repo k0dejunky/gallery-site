@@ -5,6 +5,8 @@ namespace App\Controllers;
 use App\Core\Auth;
 use App\Core\Controller;
 use App\Models\AuditLog;
+use App\Models\Gallery;
+use App\Models\Photo;
 use App\Models\SiteProfile;
 
 /**
@@ -15,8 +17,32 @@ class CreatorProfileController extends Controller
 {
     public function show(): void
     {
+        $profile = SiteProfile::all();
+
+        // The two shelves are the latest public image and video galleries.
+        // Gated galleries are intentionally included: the shared card partial
+        // renders them as blurred teasers with their membership lock for
+        // visitors who cannot open them yet.
+        $latestGalleries = Gallery::paginate(1, 6, ['type' => 'images'])['items'];
+        $latestVideos    = Gallery::paginate(1, 4, ['type' => 'videos'])['items'];
+        $cardCovers      = Gallery::preloadCards(array_merge($latestGalleries, $latestVideos));
+
+        $user = Auth::user();
+        $allIds = array_map('intval', array_column(array_merge($latestGalleries, $latestVideos), 'id'));
+
         $this->view('creator/profile', [
-            'profile' => SiteProfile::all(),
+            'profile'            => $profile,
+            'latestGalleries'    => $latestGalleries,
+            'latestVideos'       => $latestVideos,
+            'cardCovers'         => $cardCovers,
+            'galleryCount'       => Gallery::publicCount(),
+            'mediaCounts'        => Photo::siteCounts(),
+            'currentUser'        => $user,
+            'hasActive'          => $user !== null ? Auth::hasActiveSubscription() : false,
+            'viewedIds'          => $user !== null ? Gallery::viewedByIds((int) $user['id'], $allIds) : [],
+            'favoriteGalleryIds' => ($user !== null && Auth::hasActiveSubscription())
+                ? Gallery::favoriteIds((int) $user['id'], $allIds) : [],
+            'listingReturnTo'    => url('/creator'),
         ]);
     }
 

@@ -2031,6 +2031,18 @@ class Gallery
     }
 
     /**
+     * Total number of public (non-secret, published, not-deleted) galleries.
+     * Shown as a public count on the creator profile.
+     */
+    public static function publicCount(): int
+    {
+        return (int) Database::run(
+            'SELECT COUNT(*) FROM galleries g
+             WHERE g.is_secret = 0 AND ' . self::publishedVisibleSql('g')
+        )->fetchColumn();
+    }
+
+    /**
      * How many published galleries each membership level opens.
      *
      * The membership page says what a tier actually unlocks ("Silver opens
