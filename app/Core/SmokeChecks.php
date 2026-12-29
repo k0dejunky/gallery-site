@@ -11057,6 +11057,10 @@ $add('smoke.ap.wall_promotion', 'Smoke · Auto Poster', 'Successful recommendati
             if (strpos($agg, 'LIMIT ') === false) {
                 $problems[] = 'the per-day delete must be chunked (LIMIT)';
             }
+            if (preg_match('/function deleteVisitsForDay\([^)]*\$chunk\s*=\s*(\d+)/', $agg, $cm) === 1
+                && (int) $cm[1] > 1000) {
+                $problems[] = 'the delete chunk must stay <= 1000 rows so each statement is under 1s';
+            }
             if (preg_match('/Database::run\(\s*\'DELETE FROM web_visits WHERE day = \?\'\s*,/', $agg)) {
                 $problems[] = 'an unchunked DELETE FROM web_visits is back';
             }
@@ -11760,6 +11764,8 @@ $add('smoke.ap.wall_promotion', 'Smoke · Auto Poster', 'Successful recommendati
             $needsCache = str_contains($db, 'function tableSizes(')
                 && str_contains($db, 'function tableSizeBytes(')
                 && str_contains($db, 'TABLE_STATS_TTL')
+                && str_contains($db, 'MAX_EXECUTION_TIME')
+                && str_contains($db, 'return $cached;')
                 && str_contains($db, 'storage/cache');
 
             // A dictionary miss on these reads has been recorded at 2-7s, on

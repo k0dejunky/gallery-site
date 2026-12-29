@@ -578,11 +578,13 @@ class AccessLogAggregator
      * Remove one day's raw sessions in bounded chunks.
      *
      * A day is ~9k rows across seven secondary indexes, so one DELETE took
-     * 1.0-1.5 s and every hourly re-parse logged a slow query. Chunking keeps
-     * each statement short; the total work is unchanged (inside store()'s
-     * transaction the locks are held until commit either way).
+     * 1.0-1.5 s and every hourly re-parse logged a slow query. A 500-row
+     * chunk keeps each statement well under the 1s slow threshold even on the
+     * 2 GB dev box (where 2,500 rows could take 3+ seconds); the total work is
+     * unchanged (inside store()'s transaction the locks are held until commit
+     * either way).
      */
-    public static function deleteVisitsForDay(string $day, int $chunk = 2500, int $maxChunks = 40): int
+    public static function deleteVisitsForDay(string $day, int $chunk = 500, int $maxChunks = 100): int
     {
         $chunk     = max(100, min(20000, $chunk));
         $maxChunks = max(1, min(200, $maxChunks));

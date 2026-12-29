@@ -349,7 +349,15 @@ class Database
     /**
      * How long information_schema sizes may be reused before they are re-read.
      */
-    private const TABLE_STATS_TTL = 300;
+    private const TABLE_STATS_TTL = 3600;
+
+    /**
+     * When a previous snapshot exists, cap the refresh probe: a dictionary
+     * miss on the 2 GB dev box costs 5-7s, and an 800 ms timeout is below the
+     * 1s slow-query threshold while the stale snapshot is already good enough
+     * for the dashboard and System page.
+     */
+    private const TABLE_STATS_QUERY_TIMEOUT_MS = 800;
 
     /** Directory for small runtime files shared by every request. */
     private static function cacheDir(): string
@@ -384,23 +392,40 @@ class Database
     {
         $path = self::cacheDir() . '/table-sizes-' . md5($schema) . '.json';
         $age  = @filemtime($path);
+        $cached = null;
 
-        if ($age !== false && (time() - $age) < self::TABLE_STATS_TTL) {
+        if ($age !== false) {
             $decoded = json_decode((string) @file_get_contents($path), true);
             if (is_array($decoded)) {
-                return $decoded;
+                if ((time() - $age) < self::TABLE_STATS_TTL) {
+                    return $decoded;
+                }
+                $cached = $decoded;
             }
         }
 
-        $rows = self::run(
-            'SELECT table_name AS name, table_rows AS `rows`,
-                    data_length + index_length AS bytes,
-                    ROUND((data_length + index_length) / 1048576, 1) AS size_mb
-             FROM information_schema.tables
-             WHERE table_schema = ?
-             ORDER BY (data_length + index_length) DESC',
-            [$schema]
-        )->fetchAll();
+        $hint = $cached !== null
+            ? '/*+ MAX_EXECUTION_TIME(' . self::TABLE_STATS_QUERY_TIMEOUT_MS . ') */ '
+            : '';
+
+        try {
+            $rows = self::run(
+                'SELECT ' . $hint . 'table_name AS name, table_rows AS `rows`,
+                        data_length + index_length AS bytes,
+                        ROUND((data_length + index_length) / 1048576, 1) AS size_mb
+                 FROM information_schema.tables
+                 WHERE table_schema = ?
+                 ORDER BY (data_length + index_length) DESC',
+                [$schema]
+            )->fetchAll();
+        } catch (\PDOException $e) {
+            // A timed-out/dictionary-miss refresh must not stall the System
+            // page or dashboard when a stale snapshot is already on disk.
+            if ($cached !== null) {
+                return $cached;
+            }
+            throw $e;
+        }
 
         // Write through a temp file so a reader never sees a half-written JSON.
         $tmp = $path . '.' . getmypid() . '.tmp';
