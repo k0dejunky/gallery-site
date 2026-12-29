@@ -118,16 +118,20 @@ if (is_dir($mysqlConfDir)) {
         . 'innodb_buffer_pool_size = ' . $bufferBytes . "\n"
         . 'innodb_flush_log_at_trx_commit = ' . (int) $s['mysql_flush_log_trx'] . "\n"
         . 'slow_query_log = ' . (!empty($s['mysql_slow_query_log']) ? 'ON' : 'OFF') . "\n"
+        . 'slow_query_log_file = /var/log/mysql/mysql-slow.log' . "\n"
         . 'long_query_time = ' . rtrim(rtrim(number_format((float) $s['mysql_long_query_time'], 2), '0'), '.') . "\n";
     $ok(@\file_put_contents($mysqlConfDir . '/99-gallery-optimizations.cnf', $mysqlCnf) !== false, "write failed: 99-gallery-optimizations.cnf");
     @chmod($mysqlConfDir . '/99-gallery-optimizations.cnf', 0644);
 }
 
 $bufferBytes = (int) round((float) $s['mysql_buffer_pool_gb'] * 1024 * 1024 * 1024);
+$slowOn = !empty($s['mysql_slow_query_log']);
 $mysqlSql = 'SET GLOBAL innodb_buffer_pool_size = ' . $bufferBytes . ';'
     . ' SET GLOBAL innodb_flush_log_at_trx_commit = ' . (int) $s['mysql_flush_log_trx'] . ';'
-    . ' SET GLOBAL slow_query_log = ' . (!empty($s['mysql_slow_query_log']) ? 'ON' : 'OFF') . ';'
-    . ' SET GLOBAL long_query_time = ' . (float) $s['mysql_long_query_time'] . ';';
+    . ' SET GLOBAL slow_query_log = OFF;'
+    . " SET GLOBAL slow_query_log_file = '/var/log/mysql/mysql-slow.log';"
+    . ' SET GLOBAL long_query_time = ' . (float) $s['mysql_long_query_time'] . ';'
+    . ' SET GLOBAL slow_query_log = ' . ($slowOn ? 'ON' : 'OFF') . ';';
 \system('mysql -N -e ' . \escapeshellarg($mysqlSql) . ' 2>/dev/null', $rc['mysql']);
 $notes[] = 'mysql SET GLOBAL rc=' . $rc['mysql'];
 

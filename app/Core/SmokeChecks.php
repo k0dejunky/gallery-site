@@ -11806,6 +11806,61 @@ $add('smoke.ap.wall_promotion', 'Smoke · Auto Poster', 'Successful recommendati
                 : $bad("dedupe returned {$unique} copies of one event across " . count($merged) . ' rows');
         });
 
+        $add('smoke.system.mysql_slow_log_section', 'Smoke · System page', 'MySQL server slow queries have their own collapsible section and parser', static function () use ($root, $read, $ok, $bad): array {
+            $problems = [];
+            require_once $root . '/app/Core/ServerSlowLog.php';
+
+            $sample = "# Time: 2026-12-29T04:00:06.423707Z\n"
+                . "# User@Host: root[root] @ localhost []  Id: 12\n"
+                . "# Query_time: 2.494864  Lock_time: 0.000002 Rows_sent: 5  Rows_examined: 800\n"
+                . "use gallery_mvc;\n"
+                . "SET timestamp=1798516803;\n"
+                . "SELECT SQL_NO_CACHE *\nFROM web_visits;\n";
+            $parsed = \App\Core\ServerSlowLog::parse($sample);
+            if (count($parsed) !== 1) {
+                $problems[] = 'the parser must read one entry from a slow-log block';
+            } else {
+                $e = $parsed[0];
+                if (($e['user'] ?? '') !== 'root' || abs((float) ($e['seconds'] ?? 0) - 2.494864) > 0.0001
+                    || (int) ($e['rows_examined'] ?? 0) !== 800
+                    || strpos((string) ($e['sql'] ?? ''), 'FROM web_visits') === false) {
+                    $problems[] = 'the parsed slow query fields are wrong';
+                }
+            }
+
+            $ctrl = (string) $read($root . '/app/Controllers/SystemController.php');
+            if (strpos($ctrl, 'ServerSlowLog::recent(') === false) {
+                $problems[] = 'the System controller must load the MySQL slow log';
+            }
+            $view = (string) $read($root . '/views/admin/system.php');
+            if (strpos($view, '<details class="sys-card sys-span-2" id="sys-mysql-slow-queries">') === false) {
+                $problems[] = 'the MySQL slow queries card must be a collapsible <details>';
+            }
+            if (strpos($view, '<details class="sys-card sys-span-2" id="sys-mysql-slow-queries" open') !== false) {
+                $problems[] = 'the MySQL slow queries card must start collapsed';
+            }
+            if (strpos($view, '$mysqlSlow[\'entries\']') === false || strpos($view, '$msq[\'rows_examined\']') === false) {
+                $problems[] = 'the section must render the parsed server slow-log rows';
+            }
+            if (strpos($view, '<details class="sys-card sys-span-2" id="sys-app-slow-queries">') === false) {
+                $problems[] = 'the application slow queries card must be a collapsible section too';
+            }
+            $css = (string) $read($root . '/public/assets/css/admin.css');
+            foreach (['.sys-slow-table-wrap', '.sys-slow-table'] as $sel) {
+                if (strpos($css, $sel) === false) {
+                    $problems[] = 'admin.css is missing ' . $sel;
+                }
+            }
+            $apply = (string) $read($root . '/bin/apply_server_optimizations.php');
+            if (strpos($apply, 'slow_query_log_file = /var/log/mysql/mysql-slow.log') === false) {
+                $problems[] = 'apply_server_optimizations must persist the readable slow log path';
+            }
+
+            return $problems === []
+                ? $ok('MySQL slow queries parse and render in their own collapsed section')
+                : $bad(implode('; ', array_slice($problems, 0, 8)));
+        });
+
         $add('smoke.system.php_errors_are_a_surface', 'Smoke · System page', 'New PHP fatals are shown on the System page and acknowledging them never edits the log', static function () use ($root, $read, $ok, $bad): array {
             $problems = [];
 

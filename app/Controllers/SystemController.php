@@ -60,6 +60,7 @@ class SystemController extends Controller
             'exportQueue' => $this->videoExportQueue(),
             'photoEditQueue' => $this->photoEditQueue(),
             'slowQueries' => \App\Core\Database::recentSlowQueries(),
+            'mysqlSlowQueries' => \App\Core\ServerSlowLog::recent(),
             // The fatal-error emails went unread (76 of them), so the same
             // errors are shown here with a count and an acknowledgement.
             'phpErrors'   => \App\Core\PhpErrorLog::summary(

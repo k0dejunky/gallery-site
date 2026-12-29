@@ -120,7 +120,9 @@ $canOperate = \App\Core\Auth::can('system_ops');
             <tr><th>SMTP configured</th><td><?= $diagnostics['smtp'] ? 'yes' : 'no' ?></td></tr>
             <tr><th>PayPal</th><td><?= $diagnostics['paypal']['configured'] ? 'configured' : 'not configured' ?><?= $diagnostics['paypal']['enabled'] ? ' / enabled' : '' ?></td></tr>
             <tr><th>Migrations</th><td><?= $diagnostics['migrations']['table'] ? (int) $diagnostics['migrations']['applied'] . ' applied, ' . (int) $diagnostics['migrations']['pending'] . ' pending' : 'table unavailable' ?></td></tr>
-            <tr><th>Slow queries (this page)</th><td class="<?= empty($slowQueries) ? 'sys-ok' : 'sys-bad' ?>"><?= count($slowQueries) ?> over 1s</td></tr>
+            <?php $mysqlSlow = $mysqlSlowQueries ?? ['available' => false, 'path' => '', 'total' => 0, 'entries' => [], 'files' => 0]; ?>
+            <tr><th>App slow queries (&gt;1s)</th><td class="<?= empty($slowQueries) ? 'sys-ok' : 'sys-bad' ?>"><?= count($slowQueries) ?></td></tr>
+            <tr><th>MySQL server slow log</th><td class="<?= empty($mysqlSlow['available']) ? 'sys-bad' : '' ?>"><?= !empty($mysqlSlow['available']) ? number_format((int) $mysqlSlow['total']) . ' entries' : 'unavailable' ?></td></tr>
         </table>
         <form class="sys-actions" method="post" action="<?= url('/admin/system/smtp-test') ?>">
             <?= csrf_field() ?>
@@ -129,25 +131,70 @@ $canOperate = \App\Core\Auth::can('system_ops');
         </form>
     </div>
 
-    <?php if (!empty($slowQueries)): ?>
-    <!-- Slow queries -->
-    <div class="sys-card">
-        <h2>Slow queries (recent, across requests)</h2>
-        <table>
-            <thead><tr><th>Seconds</th><th>At</th><th>Query</th></tr></thead>
-            <tbody>
-                <?php foreach (array_slice($slowQueries, 0, 50) as $sq): ?>
-                    <tr>
-                        <td class="sys-bad"><?= (float) $sq['seconds'] ?>s</td>
-                        <td><?= e((string) $sq['at']) ?></td>
-                        <td><code class="u-fs-075"><?= e((string) $sq['sql']) ?></code></td>
-                    </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
-        <p class="muted sys-80-mt-sm" >Queries slower than 1 second are logged to <code>storage/logs/slow-queries.json</code> (last 50) and the server error log as <code>[db-slow]</code>.</p>
-    </div>
-    <?php endif; ?>
+    <!-- Application slow queries: from the app's own >1s instrumentation -->
+    <details class="sys-card sys-span-2" id="sys-app-slow-queries">
+        <summary>
+            <h2>Application slow queries</h2>
+            <span class="collapsible-meta"><?= count($slowQueries) ?> over 1s</span>
+        </summary>
+        <?php if (empty($slowQueries)): ?>
+            <p class="sys-ok">No application slow queries over 1 second.</p>
+        <?php else: ?>
+            <table>
+                <thead><tr><th>Seconds</th><th>At</th><th>Query</th></tr></thead>
+                <tbody>
+                    <?php foreach (array_slice($slowQueries, 0, 50) as $sq): ?>
+                        <tr>
+                            <td class="sys-bad sys-nowrap"><?= (float) $sq['seconds'] ?>s</td>
+                            <td class="sys-nowrap"><?= e((string) $sq['at']) ?></td>
+                            <td><code class="u-fs-075"><?= e((string) $sq['sql']) ?></code></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        <?php endif; ?>
+        <p class="muted sys-80-mt-sm">Queries slower than 1 second from the app's database layer are logged to <code>storage/logs/slow-queries.json</code> (last 50) and the server error log as <code>[db-slow]</code>.</p>
+    </details>
+
+    <!-- MySQL server slow queries: from MySQL's own slow log, unfiltered -->
+    <details class="sys-card sys-span-2" id="sys-mysql-slow-queries">
+        <summary>
+            <h2>MySQL server slow queries</h2>
+            <span class="collapsible-meta">
+                <?php if (!empty($mysqlSlow['available'])): ?>
+                    <?= number_format((int) $mysqlSlow['total']) ?> entr<?= (int) $mysqlSlow['total'] === 1 ? 'y' : 'ies' ?><?= (int) $mysqlSlow['files'] > 1 ? ' · with rotated logs' : '' ?><?php if (!empty($mysqlSlow['entries'][0]['at'])): ?> · newest <?= e((string) $mysqlSlow['entries'][0]['at']) ?> UTC<?php endif; ?>
+                <?php else: ?>
+                    unavailable
+                <?php endif; ?>
+            </span>
+        </summary>
+        <?php if (empty($mysqlSlow['available'])): ?>
+            <p class="muted">Could not read the MySQL slow log<?= !empty($mysqlSlow['path']) ? ' at <code>' . e((string) $mysqlSlow['path']) . '</code>' : '' ?>. Check that the web user can read the slow log and that <code>slow_query_log</code> is on.</p>
+        <?php elseif (empty($mysqlSlow['entries'])): ?>
+            <p class="sys-ok">The MySQL slow log has no entries.</p>
+        <?php else: ?>
+            <p class="muted sys-80-mb-sm">Read directly from MySQL's slow log (<code><?= e((string) $mysqlSlow['path']) ?></code>) — unfiltered, so backups and maintenance queries are included alongside application queries.</p>
+            <div class="sys-slow-table-wrap">
+                <table class="sys-slow-table">
+                    <thead><tr><th>When (UTC)</th><th>Seconds</th><th>Rows examined</th><th>User</th><th>Query</th></tr></thead>
+                    <tbody>
+                        <?php foreach ($mysqlSlow['entries'] as $msq): ?>
+                            <tr>
+                                <td class="sys-nowrap"><?= e((string) $msq['at']) ?></td>
+                                <td class="sys-bad sys-nowrap"><?= number_format((float) $msq['seconds'], 2) ?>s</td>
+                                <td><?= number_format((int) $msq['rows_examined']) ?></td>
+                                <td><?= e((string) $msq['user']) ?></td>
+                                <td><code class="u-fs-075"><?= e((string) $msq['sql']) ?></code></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+            <?php if ((int) $mysqlSlow['total'] > count($mysqlSlow['entries'])): ?>
+                <p class="muted sys-80-mt-sm">Showing the newest <?= number_format(count($mysqlSlow['entries'])) ?> of <?= number_format((int) $mysqlSlow['total']) ?> entries.</p>
+            <?php endif; ?>
+        <?php endif; ?>
+    </details>
 
     <?php
     // The fatal-error alert is an email, and 76 of them were never acted on.

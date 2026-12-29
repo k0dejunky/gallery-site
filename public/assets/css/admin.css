@@ -4295,3 +4295,13 @@ th.adm-inline-pending {
 .admin-theme .admin-main .cp-link-label { width:180px; }
 .admin-theme .admin-main .cp-link-url { flex:1; min-width:180px; }
 .admin-theme .admin-main .cp-actions { margin-top:1rem; }
+
+/* ---------- System page slow-query sections ---------------------------- */
+.admin-theme .admin-main .sys-slow-table-wrap { max-height:24rem;overflow:auto;margin:.25rem 0 .4rem; }
+.admin-theme .admin-main .sys-slow-table { table-layout:fixed;width:100%;min-width:44rem; }
+.admin-theme .admin-main .sys-slow-table th:nth-child(1) { width:9.5rem; }
+.admin-theme .admin-main .sys-slow-table th:nth-child(2) { width:4.75rem; }
+.admin-theme .admin-main .sys-slow-table th:nth-child(3) { width:6.5rem; }
+.admin-theme .admin-main .sys-slow-table th:nth-child(4) { width:4.75rem; }
+.admin-theme .admin-main .sys-slow-table td:last-child { text-align:left; }
+.admin-theme .admin-main .sys-slow-table td code { white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word; }
