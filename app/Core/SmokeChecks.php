@@ -4876,6 +4876,31 @@ class SmokeChecks
                 : $bad(implode('; ', $problems));
         });
 
+        $add('smoke.live.low_latency_hls', 'Smoke · Live', 'The live player uses low-latency fMP4 HLS and the recorder saves fMP4 segments', static function () use ($root, $read, $ok, $bad): array {
+            $live = (string) $read($root . '/views/live.php');
+            $rec  = (string) $read($root . '/scripts/live-record.py');
+            $model = (string) $read($root . '/app/Models/LiveRecording.php');
+            $problems = [];
+
+            if (strpos($live, 'lowLatencyMode: true') === false || strpos($live, 'lowLatencyMode: false') !== false) {
+                $problems[] = 'views/live.php must enable hls.js lowLatencyMode for the LL-HLS stream';
+            }
+            if (strpos($rec, '#EXT-X-GAP') === false || strpos($rec, "#EXT-X-MAP") === false
+                || strpos($rec, '.mp4') === false) {
+                $problems[] = 'scripts/live-record.py must record the low-latency fMP4 init + segments (skipping GAP entries)';
+            }
+            if (strpos($rec, 'KEY + ".ts"') !== false || strpos($rec, "KEY + '.ts'") !== false) {
+                $problems[] = 'scripts/live-record.py still writes the old .ts path';
+            }
+            if (strpos($model, "'.mp4'") === false || strpos($model, "'.ts'") === false) {
+                $problems[] = 'LiveRecording must accept the fMP4 recording (.mp4) and still import legacy .ts files';
+            }
+
+            return $problems === []
+                ? $ok('low-latency HLS player + fMP4 recorder + importer are wired')
+                : $bad(implode('; ', $problems));
+        });
+
         $add('smoke.live.recording_finalize_is_single_flight', 'Smoke · Live', 'a live recording cannot be imported twice', static function () use ($root, $read, $ok, $bad): array {
             $recording = (string) $read($root . '/app/Models/LiveRecording.php');
             $photo     = (string) $read($root . '/app/Models/Photo.php');

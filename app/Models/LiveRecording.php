@@ -11,9 +11,10 @@ use App\Models\Gallery;
 use App\Models\Photo;
 
 /**
- * Import a recorded live stream (a .ts file saved by scripts/live-record.sh
- * into storage/live-recordings/) as a new top-tier video gallery, exactly like
- * a freshly uploaded video, and auto-post it to X/Reddit.
+ * Import a recorded live stream (the fragmented MP4 saved by
+ * scripts/live-record.py into storage/live-recordings/<key>.mp4, or a legacy
+ * <key>.ts recording) as a new top-tier video gallery, exactly like a freshly
+ * uploaded video, and auto-post it to X/Reddit.
  */
 class LiveRecording
 {
@@ -25,7 +26,7 @@ class LiveRecording
     /**
      * Finalize the recording for a stream key. Returns the new gallery id, or
      * null when there was nothing to import (or it was too short to keep).
-     * The .ts file is deleted once imported.
+     * The recording file is deleted once imported.
      */
     public static function finalize(string $streamKey): ?int
     {
@@ -71,7 +72,13 @@ class LiveRecording
         @ignore_user_abort(true);
         @set_time_limit(0);
 
-        $file = self::recordingsDir() . '/' . $streamKey . '.ts';
+        // MediaMTX's low-latency HLS recorder writes a fragmented MP4
+        // (<key>.mp4, init + fMP4 segments); legacy recordings were MPEG-TS
+        // (<key>.ts). Accept both so in-flight/old files still import.
+        $dir     = self::recordingsDir();
+        $mp4File = $dir . '/' . $streamKey . '.mp4';
+        $tsFile  = $dir . '/' . $streamKey . '.ts';
+        $file    = is_file($mp4File) ? $mp4File : (is_file($tsFile) ? $tsFile : $mp4File);
         if (!is_file($file)) {
             return null;
         }
@@ -86,11 +93,12 @@ class LiveRecording
         $mp4Name = 'live-' . gmdate('Ymd-His') . '-' . substr(bin2hex(random_bytes(4)), 0, 8) . '.mp4';
         $mp4     = $config['dir'] . '/' . $mp4Name;
 
-        // Fast path: remux the MPEG-TS with -c copy. MediaMTX's HLS segments
-        // start at keyframes, so the .ts carries clean video and the copy
-        // produces a playable MP4 almost instantly (a full re-encode of a long
-        // broadcast can take many minutes). Only fall back to re-encoding when
-        // the copy loses the video stream (a recording that began mid-GOP).
+        // Fast path: remux the recorded fMP4 (or legacy MPEG-TS) with -c copy.
+        // MediaMTX's HLS segments start at keyframes, so the recording carries
+        // clean video and the copy produces a playable faststart MP4 almost
+        // instantly (a full re-encode of a long broadcast can take many
+        // minutes). Only fall back to re-encoding when the copy loses the
+        // video stream (a recording that began mid-GOP).
         $cmd = 'ffmpeg -hide_banner -loglevel error -y -i ' . escapeshellarg($file)
             . ' -map 0:v:0 -map 0:a:0? -c copy -movflags +faststart ' . escapeshellarg($mp4) . ' 2>&1';
         exec($cmd, $out, $rc);
@@ -158,10 +166,10 @@ class LiveRecording
         }
 
         // The recording has been imported: delete the source BEFORE the
-        // auto-post enqueue, so a queue failure cannot leave the .ts behind
-        // for the orphan importer to import a second time. A failed unlink is
-        // logged (it means the directory is not writable by www-data, which
-        // would make the importer retry the same file forever).
+        // auto-post enqueue, so a queue failure cannot leave the recording
+        // behind for the orphan importer to import a second time. A failed
+        // unlink is logged (it means the directory is not writable by
+        // www-data, which would make the importer retry the same file for ever).
         if (!@unlink($file)) {
             error_log('[live] imported gallery ' . $galleryId . ' but could not delete ' . $file
                 . ' (check storage/live-recordings ownership)');
@@ -209,8 +217,12 @@ class LiveRecording
         try {
             $imported = 0;
 
-            foreach (glob(self::recordingsDir() . '/*.ts') ?: [] as $file) {
-                $streamKey = basename($file, '.ts');
+            $candidates = array_merge(
+                glob(self::recordingsDir() . '/*.mp4') ?: [],
+                glob(self::recordingsDir() . '/*.ts') ?: []
+            );
+            foreach ($candidates as $file) {
+                $streamKey = pathinfo($file, PATHINFO_FILENAME);
                 if (!preg_match('/^[A-Za-z0-9]+$/', $streamKey)) {
                     continue;
                 }

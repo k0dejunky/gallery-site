@@ -19,7 +19,7 @@ use App\Models\LiveRecording;
 $dryRun = in_array('--dry-run', $argv, true);
 
 $dir = dirname(__DIR__) . '/storage/live-recordings';
-$files = glob($dir . '/*.ts') ?: [];
+$files = array_merge(glob($dir . '/*.mp4') ?: [], glob($dir . '/*.ts') ?: []);
 
 if ($dryRun) {
     echo count($files) . " recording(s) pending\n";

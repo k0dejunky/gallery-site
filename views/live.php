@@ -291,12 +291,11 @@ $nextShow = \App\Models\LiveShow::toApi(\App\Models\LiveShow::next());
 
         if (window.Hls && window.Hls.isSupported()) {
             var h = new window.Hls({
-                // MediaMTX serves MPEG-TS HLS here (needed for recordings);
-                // lowLatencyMode is for fMP4 LL-HLS and causes stalls on TS, so
-                // keep a small live buffer and always chase the live edge.
-                lowLatencyMode: false,
-                liveSyncDurationCount: 2,
-                liveMaxLatencyDurationCount: 4,
+                // MediaMTX serves low-latency HLS (fMP4 with 200 ms parts):
+                // lowLatencyMode uses the parts/blocking playlist reload so
+                // the picture stays ~1 s behind the live edge instead of 4-6 s
+                // behind (the old mpegts HLS with 2 s segments).
+                lowLatencyMode: true,
                 maxLiveSyncPlaybackRate: 1.5,
                 maxBufferLength: 20,
                 maxMaxBufferLength: 40,
