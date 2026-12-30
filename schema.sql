@@ -1514,6 +1514,31 @@ CREATE TABLE IF NOT EXISTS funnel_events (
     INDEX idx_funnel_date (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- Event-driven background jobs (migration 107). Enqueued by uploads, live
+-- recording imports and admin actions; consumed by bin/jobs_worker.php.
+CREATE TABLE IF NOT EXISTS background_jobs (
+    id           BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    job_type     VARCHAR(40) NOT NULL,
+    dedupe_key   VARCHAR(190) NULL DEFAULT NULL,
+    payload_json TEXT NULL,
+    status       ENUM('queued', 'running', 'done', 'error') NOT NULL DEFAULT 'queued',
+    priority     TINYINT UNSIGNED NOT NULL DEFAULT 5,
+    attempts     TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    max_attempts TINYINT UNSIGNED NOT NULL DEFAULT 3,
+    available_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    started_at   DATETIME NULL,
+    finished_at  DATETIME NULL,
+    error        VARCHAR(500) NULL,
+    result_json  TEXT NULL,
+    worker       VARCHAR(80) NULL,
+    created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_background_jobs_dedupe (job_type, dedupe_key),
+    KEY idx_background_jobs_claim (status, priority, available_at, id),
+    KEY idx_background_jobs_type (job_type, status),
+    KEY idx_background_jobs_finished (finished_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 -- Re-enable the foreign-key checks at the very end, so every table in
 -- this file is created with them off (several tables reference tables that
 -- are defined later, and the import order must not matter).

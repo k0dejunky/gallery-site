@@ -1,0 +1,17 @@
+[Unit]
+Description=Gallery realtime SSE hub
+After=network.target mysql.service redis-server.service
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/gallery
+ExecStart=/usr/bin/php /var/www/gallery/bin/realtime_hub.php
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

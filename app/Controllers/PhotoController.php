@@ -615,6 +615,11 @@ class PhotoController extends Controller
                         $config['thumb_width'],
                         $config['thumb_height']
                     );
+                    try {
+                        \App\Models\BackgroundJob::enqueueVideoProcess((int) $photo['id']);
+                    } catch (\Throwable $e) {
+                        error_log('[video] could not queue video processing for photo ' . (int) $photo['id'] . ': ' . $e->getMessage());
+                    }
                 } else {
                     create_image_variants(
                         $path,

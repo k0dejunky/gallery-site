@@ -78,6 +78,8 @@ unset($r);
 
 $state['status'] = 'complete';
 $state['ran']    = $state['total'];
+$state['finished_at'] = date('c');
 TestSuite::writeRun($state);
+@unlink($specFile);
 
 exit($state['failed'] > 0 ? 3 : 0);

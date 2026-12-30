@@ -662,5 +662,26 @@ INSERT OR IGNORE INTO plans (name, slug, price, billing_cycle, description, sort
     ('Yearly', 'yearly', 99.99, 'yearly', 'Full access for one year.', 6, 1, 1),
     ('Lifetime', 'lifetime', 249.99, 'lifetime', 'Full access forever.', 7, 1, 1);
 
+CREATE TABLE IF NOT EXISTS background_jobs (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_type     VARCHAR(40) NOT NULL,
+    dedupe_key   VARCHAR(190),
+    payload_json TEXT,
+    status       VARCHAR(10) NOT NULL DEFAULT 'queued',
+    priority     INTEGER NOT NULL DEFAULT 5,
+    attempts     INTEGER NOT NULL DEFAULT 0,
+    max_attempts INTEGER NOT NULL DEFAULT 3,
+    available_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    started_at   DATETIME,
+    finished_at  DATETIME,
+    error        VARCHAR(500),
+    result_json  TEXT,
+    worker       VARCHAR(80),
+    created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_background_jobs_dedupe ON background_jobs (job_type, dedupe_key);
+CREATE INDEX IF NOT EXISTS idx_background_jobs_claim ON background_jobs (status, priority, available_at, id);
+
 -- No default admin user is seeded (see schema.sql note): install.sh creates
 -- the initial admin with a fresh bcrypt password.

@@ -4074,13 +4074,21 @@ class SmokeChecks
             // tell a stopped worker from an idle one.
             foreach ([
                 'housekeeping', 'paypal-reconcile', 'emailer', 'autopost', 'daily-chat',
-                'questionnaires', 'chat-ai', 'categorizer', 'describer', 'rendition',
-                'chapters', 'video-samples', 'dimensions', 'web-analytics', 'ai-watchdog',
-                'backup',
+                'questionnaires', 'chat-ai', 'categorizer', 'describer', 'jobs-media',
+                'jobs-admin', 'jobs-chapters', 'realtime', 'web-analytics', 'ai-watchdog', 'backup',
             ] as $worker) {
                 $found = false;
                 foreach (glob($root . '/bin/*.php') ?: [] as $file) {
-                    if (strpos((string) @file_get_contents($file), "Heartbeat::touch('" . $worker . "')") !== false) {
+                    $src = (string) @file_get_contents($file);
+                    if (strpos($src, "Heartbeat::touch('" . $worker . "')") !== false) {
+                        $found = true;
+                        break;
+                    }
+                    // jobs_worker maps the group to its heartbeat file before
+                    // touching it; the literal name must still be in the file.
+                    if (in_array($worker, ['jobs-media', 'jobs-admin', 'jobs-chapters'], true)
+                        && strpos($src, 'Heartbeat::touch($heartbeat)') !== false
+                        && strpos($src, "'" . $worker . "'") !== false) {
                         $found = true;
                         break;
                     }
@@ -6322,20 +6330,22 @@ class SmokeChecks
         $add('smoke.perf.reparse_is_background', 'Smoke · Perf', 'The admin re-parse is a background job', static function () use ($root, $read, $ok, $bad): array {
             // The re-parse ran INSIDE the HTTP request: up to 31 days of the
             // access log, about five minutes of work, holding one FPM worker
-            // for the whole of it while max_execution_time is an hour. It
-            // also had no lock of its own, so it could run at the same time
-            // as the hourly cron.
+            // for the whole of it while max_execution_time is an hour. It is
+            // an event-driven analytics_reparse job now (the old spawn used
+            // PHP_BINARY, which is the php-fpm master under FPM, and a lock
+            // that did not coordinate with the CLI worker's own flock).
             $ctrl = (string) $read($root . '/app/Controllers/AnalyticsController.php');
+            $jobs = (string) $read($root . '/bin/jobs_worker.php');
             $problems = [];
 
             if (strpos($ctrl, 'private static function queueReparse(') === false) {
                 $problems[] = 'the re-parse must be queued, not run inline';
             }
-            if (strpos($ctrl, 'aggregate_access_log.php') === false) {
-                $problems[] = 'the queued re-parse must run the aggregator';
+            if (strpos($ctrl, 'BackgroundJob::enqueue(') === false || strpos($ctrl, 'TYPE_ANALYTICS_REPARSE') === false) {
+                $problems[] = 'the queued re-parse must enqueue an analytics_reparse background job';
             }
-            if (strpos($ctrl, 'flock(') === false) {
-                $problems[] = 'the queued re-parse must take a lock, so it cannot collide with the hourly cron';
+            if (strpos($jobs, 'aggregate_access_log.php') === false || strpos($jobs, 'TYPE_ANALYTICS_REPARSE') === false) {
+                $problems[] = 'the job worker must run bin/aggregate_access_log.php for analytics_reparse jobs';
             }
             // And the request must NOT run the aggregator itself.
             $at = strpos($ctrl, 'public function reparse()');
@@ -9403,7 +9413,9 @@ class SmokeChecks
 
         $add('smoke.media.poster_frame_not_empty', 'Smoke · Media', 'An unreadable frame is a failure, not a 0-byte poster the worker rebuilds for ever', static function () use ($root, $read, $ok, $bad): array {
             $helpers = (string) $read($root . '/app/Core/helpers.php');
-            $worker  = (string) $read($root . '/bin/video_rendition_worker.php');
+            // Poster building moved from the retired cron scanner into the
+            // event-driven pipeline class the video_process job runs.
+            $worker  = (string) $read($root . '/app/Core/VideoPipeline.php');
             $problems = [];
 
             // The old code returned success on is_file() alone. A 0-byte file
@@ -10471,27 +10483,119 @@ $add('smoke.ap.wall_promotion', 'Smoke · Auto Poster', 'Successful recommendati
                 : $bad('schema.sql + database/migrations/068_video_chapters.sql must define video_chapters (cascade on photos), and VideoChapter must expose parseSceneTimes/replaceForPhoto/needsAnalysis with a minimum duration');
         });
 
-        $add('smoke.video.workers', 'Smoke · Video player', 'rendition + chapters workers flock, --once, cron, AI lock respect', static function () use ($vRendWk, $vChapWk, $vSamples, $acrn, $ok, $bad): array {
-            $rend = strpos($vRendWk, 'flock') !== false
-                && strpos($vRendWk, '--limit') !== false
-                && strpos($vRendWk, 'video_ladder_plan(') !== false
-                && strpos($vRendWk, 'ENCODE_TIMEOUT') !== false
-                && strpos($vRendWk, 'describer.lock') !== false
-                && strpos($vRendWk, 'categorizer.lock') !== false
-                && strpos($vRendWk, ".part' . getmypid()") !== false;
-            $chap = strpos($vChapWk, 'flock') !== false
-                && strpos($acrn, 'video_chapters_worker.php --once --limit=2') !== false
-                && strpos($vChapWk, 'parseSceneTimes(') !== false
-                && strpos($vChapWk, 'VideoChapter::needsAnalysis(') !== false
-                && strpos($vChapWk, 'showinfo') !== false;
-            $cron = strpos($acrn, 'gallery-video-renditions') !== false
-                && strpos($acrn, 'gallery-video-chapters') !== false
-                && strpos($acrn, 'gallery-video-samples') !== false
-                && strpos($acrn, 'gallery-media-dimensions') !== false;
-            $samples = strpos($vSamples, '--limit') !== false && strpos($vSamples, '--once') !== false;
-            return $rend && $chap && $cron && $samples
-                ? $ok('both workers + cron + bounded sample ticks')
-                : $bad('bin/video_rendition_worker.php and bin/video_chapters_worker.php must flock, honour --once, and bin/apply_cron.php must install gallery-video-renditions/chapters/samples; bin/generate_video_samples.php must accept --once --limit');
+        $add('smoke.video.workers', 'Smoke · Video player', 'video jobs are event-driven: no library-scanning media cron, queued at upload/live/edit', static function () use ($root, $read, $ok, $bad): array {
+            $problems = [];
+
+            $pipeline = (string) $read($root . '/app/Core/VideoPipeline.php');
+            $jobs     = (string) $read($root . '/bin/jobs_worker.php');
+            $acrn     = (string) $read($root . '/bin/apply_cron.php');
+            $uploader = (string) $read($root . '/app/Core/MediaUploader.php');
+            $liveRec  = (string) $read($root . '/app/Models/LiveRecording.php');
+            $galleryM = (string) $read($root . '/app/Models/Gallery.php');
+            $queueM   = (string) $read($root . '/app/Models/BackgroundJob.php');
+
+            // The pipeline itself holds the ladder/poster/chapter logic.
+            foreach ([
+                'video_ladder_plan(',
+                'ENCODE_TIMEOUT',
+                ".part' . getmypid()",
+                'create_video_poster_frame($src, $poster)',
+                'VideoChapter::needsAnalysis(',
+                'parseSceneTimes(',
+                'showinfo',
+            ] as $needle) {
+                if (strpos($pipeline, $needle) === false) {
+                    $problems[] = 'VideoPipeline is missing ' . $needle;
+                }
+            }
+
+            // The worker claims queued rows and blocks on a Redis wake list;
+            // media jobs wait while an AI vision worker holds its lock.
+            foreach ([
+                'BackgroundJob::claimNext(',
+                'Cache::waitSignal(',
+                'proc_open',
+                'describer.lock',
+                'categorizer.lock',
+                'TYPE_VIDEO_PROCESS',
+                'TYPE_SAMPLE_SYNC',
+            ] as $needle) {
+                if (strpos($jobs, $needle) === false) {
+                    $problems[] = 'bin/jobs_worker.php is missing ' . $needle;
+                }
+            }
+
+            // No cron scanner entries and no commands invoking the old workers.
+            foreach ([
+                '$crond[\'gallery-video-renditions\']',
+                '$crond[\'gallery-video-chapters\']',
+                '$crond[\'gallery-video-samples\']',
+                '$crond[\'gallery-media-dimensions\']',
+                '/bin/video_rendition_worker.php',
+                '/bin/video_chapters_worker.php',
+                '/bin/generate_video_samples.php',
+                '/bin/media_dimensions_worker.php',
+            ] as $needle) {
+                if (strpos($acrn, $needle) !== false) {
+                    $problems[] = 'apply_cron still schedules old media scan: ' . $needle;
+                }
+            }
+            if (strpos($acrn, 'gallery-jobs@admin') === false || strpos($acrn, 'gallery-jobs@media') === false
+                || strpos($acrn, 'gallery-jobs@chapters') === false) {
+                $problems[] = 'apply_cron must restart the gallery-jobs worker units (admin/media/chapters)';
+            }
+
+            // Producers enqueue on the event, not on a timer.
+            if (strpos($uploader, 'BackgroundJob::enqueueVideoProcess(') === false) {
+                $problems[] = 'MediaUploader::commit must enqueue video_process';
+            }
+            if (strpos($liveRec, 'BackgroundJob::enqueueVideoProcess(') === false) {
+                $problems[] = 'LiveRecording::finalize must enqueue video_process';
+            }
+            if (strpos($galleryM, 'enqueueSampleSyncForGallery') === false || strpos($galleryM, 'enqueueGallerySampleSync') === false) {
+                $problems[] = 'Gallery visibility changes must enqueue sample_sync';
+            }
+            if (strpos($queueM, 'function enqueue(') === false || strpos($queueM, 'function claimNext(') === false) {
+                $problems[] = 'BackgroundJob must expose enqueue/claimNext';
+            }
+            if (strpos((string) $read($root . '/bin/video_process.php'), 'VideoPipeline::processPhoto(') === false) {
+                $problems[] = 'bin/video_process.php must run VideoPipeline::processPhoto';
+            }
+
+            return $problems === []
+                ? $ok('video media jobs are event-driven with no idle cron scans')
+                : $bad(implode('; ', $problems));
+        });
+
+        $add('smoke.jobs.admin_background_actions', 'Smoke · System', 'Admin background actions use the job queue, not disabled FPM shell_exec', static function () use ($root, $read, $ok, $bad): array {
+            $systemCtrl = (string) $read($root . '/app/Controllers/SystemController.php');
+            $suiteCtrl  = (string) $read($root . '/app/Controllers/TestSuiteController.php');
+            $problems   = [];
+            $stripComments = static function (string $src): string {
+                $src = (string) preg_replace('/\/\*.*?\*\//s', '', $src);
+                return (string) preg_replace('/^\s*\/\/.*$/m', '', $src);
+            };
+            $sysCode = $stripComments($systemCtrl);
+            $suiteCode = $stripComments($suiteCtrl);
+
+            if (preg_match('/\b(shell_exec|proc_open|popen|passthru|system)\s*\(/', $sysCode)
+                || preg_match('/\bPHP_BINARY\b/', $sysCode)) {
+                $problems[] = 'SystemController must not spawn processes with shell_exec/PHP_BINARY under FPM';
+            }
+            if (strpos($sysCode, 'TYPE_VARIANTS_REGEN') === false || strpos($sysCode, 'TYPE_BACKUP_CREATE') === false) {
+                $problems[] = 'SystemController variants/backup actions must enqueue background jobs';
+            }
+            if (strpos($suiteCode, 'TYPE_TEST_SUITE_RUN') === false
+                || preg_match('/\b(shell_exec|proc_open|popen|passthru|system)\s*\(/', $suiteCode)) {
+                $problems[] = 'TestSuiteController must enqueue test_suite_run instead of spawning bash via shell_exec';
+            }
+            if (strpos((string) $read($root . '/bin/variants_regen.php'), 'VideoPipeline::regenerateMissing(') === false) {
+                $problems[] = 'bin/variants_regen.php must regenerate missing variants through VideoPipeline';
+            }
+
+            return $problems === []
+                ? $ok('admin background actions are queued and work with shell_exec disabled')
+                : $bad(implode('; ', $problems));
         });
 
         $add('smoke.video.pending_uploads', 'Smoke · Video player', 'staged videos get a sample clip and finalize renames it', static function () use ($vGalleryC, $ok, $bad): array {
@@ -10927,8 +11031,15 @@ $add('smoke.ap.wall_promotion', 'Smoke · Auto Poster', 'Successful recommendati
         });
         $applyCron = $read("$root/bin/apply_cron.php");
         $add('smoke.sys.apply_cron', 'Smoke · System', 'apply_cron.php requires root, writes /etc/cron.d, restarts workers', static function () use ($applyCron, $ok, $bad): array {
-            return strpos($applyCron, 'posix_geteuid') !== false && strpos($applyCron, '/etc/cron.d/') !== false
-                && strpos($applyCron, 'schedules.json') !== false && strpos($applyCron, 'systemctl restart gallery-video-export gallery-photo-edit') !== false
+            $wired = strpos($applyCron, 'posix_geteuid') !== false && strpos($applyCron, '/etc/cron.d/') !== false
+                && strpos($applyCron, 'schedules.json') !== false
+                && strpos($applyCron, 'systemctl restart') !== false
+                && strpos($applyCron, 'gallery-video-export') !== false
+                && strpos($applyCron, 'gallery-photo-edit') !== false
+                && strpos($applyCron, 'gallery-jobs@admin') !== false
+                && strpos($applyCron, 'gallery-jobs@media') !== false;
+
+            return $wired
                 ? $ok('root helper wired')
                 : $bad('apply_cron.php must require root, write /etc/cron.d and restart worker services');
         });
@@ -11967,6 +12078,92 @@ $add('smoke.ap.wall_promotion', 'Smoke · Auto Poster', 'Successful recommendati
                 : $bad(implode('; ', $problems));
         });
 
+        $add('smoke.realtime.sse_hub', 'Smoke · Chat', 'One SSE hub pushes chat/live via Apache without pinning FPM workers, with polling fallback', static function () use ($root, $read, $ok, $bad): array {
+            $problems = [];
+            $routes = (string) $read($root . '/config/routes.php');
+            foreach ([
+                "['GET', '/realtime/token', 'RealtimeController@token']",
+                "['GET', '/chat/poll', 'ChatController@poll']",
+            ] as $needle) {
+                if (strpos($routes, $needle) === false) {
+                    $problems[] = 'missing route ' . $needle;
+                }
+            }
+
+            foreach ([
+                'app/Core/Realtime.php',
+                'app/Controllers/RealtimeController.php',
+                'bin/realtime_hub.php',
+                'config/gallery-realtime.service',
+            ] as $file) {
+                if (!is_file($root . '/' . $file)) {
+                    $problems[] = 'missing ' . $file;
+                }
+            }
+
+            $realtime = (string) $read($root . '/app/Core/Realtime.php');
+            if (strpos($realtime, 'function issueToken(') === false
+                || strpos($realtime, 'function verifyToken(') === false
+                || strpos($realtime, 'hash_hmac(') === false
+                || strpos($realtime, 'hash_equals(') === false) {
+                $problems[] = 'Realtime must sign/verify tokens with HMAC and compare in constant time';
+            }
+
+            $ctrl = (string) $read($root . '/app/Controllers/RealtimeController.php');
+            foreach (['ChatMessage::canChat(', "Auth::can('chat')", 'Subscription::isActive('] as $needle) {
+                if (strpos($ctrl, $needle) === false) {
+                    $problems[] = 'RealtimeController must re-check the scope rule: ' . $needle;
+                }
+            }
+
+            $hub = (string) $read($root . '/bin/realtime_hub.php');
+            foreach ([
+                'stream_socket_server(',
+                'stream_select(',
+                'Realtime::verifyToken(',
+                "Heartbeat::touch('realtime')",
+                'ChatMessage::markRead(',
+                'LiveController::chatRows(',
+                'LiveSession::playbackToken(',
+                'flock(',
+                'MAX_OUT_BUFFER',
+            ] as $needle) {
+                if (strpos($hub, $needle) === false) {
+                    $problems[] = 'bin/realtime_hub.php is missing ' . $needle;
+                }
+            }
+
+            $alias = (string) $read($root . '/config/gallery-alias.conf');
+            if (strpos($alias, 'ProxyPass /gallery/realtime/stream http://127.0.0.1:8765/stream flushpackets=on retry=0') === false
+                || strpos($alias, 'realtime/stream') === false) {
+                $problems[] = 'Apache must proxy /gallery/realtime/stream to the hub with flushing and no gzip buffering';
+            }
+            $unit = (string) $read($root . '/config/gallery-realtime.service');
+            if (strpos($unit, 'bin/realtime_hub.php') === false) {
+                $problems[] = 'gallery-realtime.service must run bin/realtime_hub.php';
+            }
+            $install = (string) $read($root . '/install.sh');
+            $cron = (string) $read($root . '/bin/apply_cron.php');
+            if (strpos($install, 'gallery-realtime.service') === false || strpos($cron, 'gallery-realtime') === false) {
+                $problems[] = 'install.sh/apply_cron.php must install and restart gallery-realtime';
+            }
+
+            $live = (string) $read($root . '/views/live.php');
+            if (strpos($live, 'chat_since=') === false || strpos($live, 'startFallback()') === false) {
+                $problems[] = 'the live page must poll incrementally and fall back if the hub is unreachable';
+            }
+            if (strpos((string) $read($root . '/app/Models/LiveSession.php'), "rememberGen('live', 'status', 3") !== false) {
+                $problems[] = 'LiveSession::status cache must be 1s so live state is fresh';
+            }
+            if (strpos((string) $read($root . '/app/Controllers/ChatController.php'), 'ChatMessage::markRead($cid, $latestId)') === false) {
+                $problems[] = 'ChatController::poll must advance the member read receipt';
+            }
+
+            return $problems === []
+                ? $ok('SSE hub, token scopes, Apache proxy and realtime-first clients are wired')
+                : $bad(implode('; ', $problems));
+        });
+
         $add('smoke.chat.client_surface', 'Smoke · Chat', 'The chat client has its routes, its shared kit and a CSRF token on every write', static function () use ($root, $read, $ok, $bad): array {
             $problems = [];
 
@@ -12026,18 +12223,30 @@ $add('smoke.ap.wall_promotion', 'Smoke · Auto Poster', 'Successful recommendati
                     $problems[] = 'chat.js is missing ' . $needle;
                 }
             }
-            if (strpos($js, 'pingTyping') === false || strpos($js, 'startPoll(4000)') === false) {
-                $problems[] = 'chat.js must keep the typing ping and the 4s poll';
+            if (strpos($js, 'pingTyping') === false || strpos($js, 'startRealtime') === false
+                || strpos($js, 'startPoll(1500)') === false || strpos($js, 'new EventSource(') === false) {
+                $problems[] = 'chat.js must keep the typing ping, use the realtime SSE hub and keep the 1.5s polling fallback';
             }
-            // CAPACITY: an SSE stream holds a PHP-FPM worker for its whole
-            // duration, so one web viewer = one worker. The poll delivers the
-            // same messages and the request ends in milliseconds.
+            // CAPACITY: an SSE stream directly from PHP holds a PHP-FPM worker
+            // for its whole duration, so one web viewer = one worker. The web
+            // clients use the standalone SSE hub (bin/realtime_hub.php) via
+            // Apache, with short polling only as a fallback.
             if (strpos($js, 'this.connectStream();') !== false) {
-                $problems[] = 'the member chat must not open the SSE stream: it pins one FPM worker per viewer';
+                $problems[] = 'the member chat must not open the old PHP SSE stream: it pins one FPM worker per viewer';
             }
             $liveView = (string) $read($root . '/views/live.php');
             if (strpos($liveView, 'connectSse(latestId)') !== false) {
-                $problems[] = 'the live page must not open the chat SSE: its 5s state poll carries chatMessages';
+                $problems[] = 'the live page must not open the old PHP chat SSE';
+            }
+            if (strpos($liveView, '/realtime/token') === false || strpos($liveView, 'scope=live') === false
+                || strpos($liveView, 'new EventSource(') === false) {
+                $problems[] = 'the live page must use the realtime SSE hub with polling fallback';
+            }
+            if (strpos((string) $read($root . '/views/chat/index.php'), '/realtime/token') === false) {
+                $problems[] = 'the member chat view must publish the realtime token endpoint';
+            }
+            if (strpos((string) $read($root . '/views/admin/chat_show.php'), '/realtime/token') === false) {
+                $problems[] = 'the admin chat view must publish the realtime token endpoint';
             }
 
             // The admin layout raises a full-page "Saving…" overlay on every

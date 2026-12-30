@@ -66,15 +66,22 @@ $nextShow = \App\Models\LiveShow::toApi(\App\Models\LiveShow::next());
     var chatInput = document.getElementById('live-chat-input');
     var csrf = chatForm ? chatForm.querySelector('input[name="_token"]').value : '';
 
+    var meId = <?= json_encode((int) (\App\Core\Auth::user()['id'] ?? 0)) ?>;
     var hls = null;
-    var es = null;
+    var realtime = null;
+    var realtimeStarting = false;
+    var realtimeRetryTimer = null;
+    var fallbackTimer = null;
+    var fallbackInFlight = false;
+    var fallbackEpoch = 0;
     var latestId = 0;
     var currentKey = '';
     var stateLive = false;
 
     var hlsBase = <?= json_encode(url('/live/hls'), JSON_UNESCAPED_SLASHES) ?>;
     var stateUrl = <?= json_encode(url('/live/state'), JSON_UNESCAPED_SLASHES) ?>;
-    var sseUrl = <?= json_encode(url('/live/chat/stream'), JSON_UNESCAPED_SLASHES) ?>;
+    var realtimeUrl = <?= json_encode(url('/realtime/token'), JSON_UNESCAPED_SLASHES) ?>;
+    var streamUrl = <?= json_encode(url('/realtime/stream'), JSON_UNESCAPED_SLASHES) ?>;
     var sendUrl = <?= json_encode(url('/live/chat/send'), JSON_UNESCAPED_SLASHES) ?>;
 
     function esc(s) {
@@ -163,11 +170,12 @@ $nextShow = \App\Models\LiveShow::toApi(\App\Models\LiveShow::next());
     }
 
     function addMsg(m) {
-        if (m.id && m.id <= latestId) return;
-        if (m.id) latestId = m.id;
+        var mid = Number(m.id || 0);
+        if (mid > 0 && mid <= latestId) return;
+        if (mid > 0) latestId = mid;
 
         var role = m.sender_role === 'user' ? 'user' : (m.sender_role === 'operator' ? 'operator' : 'system');
-        var mine = role === 'user' && m.mine !== false;
+        var mine = role === 'user' && Number(m.user_id) === Number(meId);
         var at = msgTime(m.created_at);
         var first = role !== lastRole || !lastAt || Math.abs(at - lastAt) > 300000;
         lastRole = role;
@@ -193,6 +201,8 @@ $nextShow = \App\Models\LiveShow::toApi(\App\Models\LiveShow::next());
     function resetChat(initial) {
         chatMessages.innerHTML = '';
         latestId = 0;
+        lastRole = '';
+        lastAt = 0;
         (initial || []).forEach(addMsg);
     }
 
@@ -204,7 +214,6 @@ $nextShow = \App\Models\LiveShow::toApi(\App\Models\LiveShow::next());
 
     function teardownPlayer() {
         teardownHls();
-        if (es) { try { es.close(); } catch (e) {} es = null; }
         currentKey = '';
         resetPlayerSize();
     }
@@ -264,7 +273,7 @@ $nextShow = \App\Models\LiveShow::toApi(\App\Models\LiveShow::next());
     }
 
     function buildPlayer(key, token) {
-        // Only the stream is replaced: the chat stream stays open.
+        // Only the stream is replaced: the live chat stays open.
         teardownHls();
         currentKey = key;
         function signed(u) { return u + (u.indexOf('?') >= 0 ? '&' : '?') + 't=' + encodeURIComponent(token); }
@@ -316,17 +325,6 @@ $nextShow = \App\Models\LiveShow::toApi(\App\Models\LiveShow::next());
         }
     }
 
-    function connectSse(since) {
-        if (es) { try { es.close(); } catch (e) {} }
-        es = new EventSource(sseUrl + '?since=' + since);
-        es.onmessage = function (e) {
-            try {
-                var d = JSON.parse(e.data);
-                if (d && d.messages) d.messages.forEach(addMsg);
-            } catch (err) {}
-        };
-    }
-
     var pausedEl = document.getElementById('live-paused');
 
     /* The stream can be interrupted without the page knowing: the model
@@ -371,8 +369,8 @@ $nextShow = \App\Models\LiveShow::toApi(\App\Models\LiveShow::next());
     }
 
     /* A live feed that no longer advances is a dead player (the publisher
-       stopped for a pause or a mute). Three rounds of the poll without any
-       progress mean it is stuck, and the player is rebuilt. */
+       stopped for a pause or a mute). Three rounds of the state feed without
+       any progress mean it is stuck, and the player is rebuilt. */
     function watchStall(s) {
         if (!s.live || s.paused || !currentKey || video.paused) {
             lastMediaTime = -1;
@@ -401,7 +399,7 @@ $nextShow = \App\Models\LiveShow::toApi(\App\Models\LiveShow::next());
 
         setLiveUI(s.live, paused);
         if (sinceEl && s.since) sinceEl.textContent = 'since ' + hm(s.since);
-        if (viewersEl && s.viewers) viewersEl.textContent = s.viewers + ' watching';
+        if (viewersEl && s.viewers !== undefined) viewersEl.textContent = s.viewers ? s.viewers + ' watching' : '';
 
         /* The countdown follows the server's clock, so every viewer sees
            the same remaining time. */
@@ -419,14 +417,13 @@ $nextShow = \App\Models\LiveShow::toApi(\App\Models\LiveShow::next());
         }
 
         // Live: (re)build the player + chat when the broadcast starts or the
-        // stream key changes; the 5s state poll carries chatMessages and the
-        // client below catches up anything newer. No chat EventSource: it
-        // held an FPM worker per viewer for the life of the stream.
+        // stream key changes; the realtime hub (or the polling fallback) sends
+        // chatMessages with that state and incremental chat rows after.
         if (!wasLive || keyChanged) {
             resetChat(s.chatMessages || []);
             buildPlayer(s.streamKey || '', s.token || '');
         } else {
-            (s.chatMessages || []).forEach(function (m) { if (m.id > latestId) addMsg(m); });
+            (s.chatMessages || []).forEach(function (m) { if (Number(m.id) > latestId) addMsg(m); });
         }
 
         // The broadcast was paused and is running again: the stream was
@@ -439,6 +436,102 @@ $nextShow = \App\Models\LiveShow::toApi(\App\Models\LiveShow::next());
         if (s.streamKey) { lastKey = s.streamKey; }
 
         watchStall(s);
+    }
+
+    /* ---- realtime state feed + polling fallback --------------------------
+       The long-running SSE hub pushes live state/chat via an EventSource so
+       no PHP-FPM worker stays open for the stream. If the hub cannot be
+       reached (token failure, proxy down, expired token), fall back to short
+       incremental JSON polls of /live/state every 1.5s and retry the hub. */
+    function closeRealtime() {
+        if (realtime) { try { realtime.close(); } catch (e) {} realtime = null; }
+    }
+
+    function scheduleRealtimeRetry() {
+        if (realtimeRetryTimer) { return; }
+        realtimeRetryTimer = setTimeout(function () {
+            realtimeRetryTimer = null;
+            if (document.hidden) { scheduleRealtimeRetry(); return; }
+            startRealtime();
+        }, 10000);
+    }
+
+    function stopFallback() {
+        if (fallbackTimer) { clearInterval(fallbackTimer); fallbackTimer = null; }
+        // Invalidate an in-flight fallback fetch so it cannot overwrite the
+        // state the realtime hub just sent.
+        fallbackEpoch++;
+    }
+
+    function pollNow() {
+        if (fallbackInFlight) { return; }
+        fallbackInFlight = true;
+        var epoch = fallbackEpoch;
+        var sep = stateUrl.indexOf('?') >= 0 ? '&' : '?';
+        fetch(stateUrl + sep + 'chat_since=' + encodeURIComponent(latestId), {
+            headers: { 'Accept': 'application/json' }, credentials: 'same-origin'
+        })
+            .then(function (r) { return r.json(); })
+            .then(function (s) {
+                if (epoch !== fallbackEpoch) { return; } // realtime took over
+                applyState(s);
+            })
+            .catch(function () {})
+            .finally(function () { fallbackInFlight = false; });
+    }
+
+    function startFallback() {
+        if (fallbackTimer) { return; }
+        fallbackEpoch++;
+        pollNow();
+        fallbackTimer = setInterval(function () {
+            if (document.hidden) { return; }
+            pollNow();
+        }, 1500);
+    }
+
+    function startRealtime() {
+        if (realtimeStarting || realtime) { return; }
+        clearTimeout(realtimeRetryTimer);
+        realtimeRetryTimer = null;
+        realtimeStarting = true;
+        var sep = realtimeUrl.indexOf('?') >= 0 ? '&' : '?';
+        fetch(realtimeUrl + sep + 'scope=live', { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+            .then(function (r) {
+                return r.json().then(function (d) {
+                    if (!r.ok) { throw new Error((d && d.error) || ('HTTP ' + r.status)); }
+                    return d;
+                });
+            })
+            .then(function (res) {
+                realtimeStarting = false;
+                if (!res || !res.ok || !res.token) { throw new Error('Realtime token missing'); }
+                stopFallback();
+                closeRealtime();
+                var base = res.stream || streamUrl;
+                var u = base + (base.indexOf('?') >= 0 ? '&' : '?') +
+                    'token=' + encodeURIComponent(res.token) +
+                    '&since=' + encodeURIComponent(latestId) +
+                    '&chat_since=' + encodeURIComponent(latestId);
+                var es = new EventSource(u, { withCredentials: true });
+                realtime = es;
+                es.onmessage = function (e) {
+                    var d;
+                    try { d = JSON.parse(e.data); } catch (err) { return; }
+                    applyState(d);
+                };
+                es.onerror = function () {
+                    if (realtime !== es) { return; }
+                    closeRealtime();
+                    startFallback();
+                    scheduleRealtimeRetry();
+                };
+            })
+            .catch(function () {
+                realtimeStarting = false;
+                startFallback();
+                scheduleRealtimeRetry();
+            });
     }
 
     var chatErrorEl = document.getElementById('live-chat-error');
@@ -460,10 +553,21 @@ $nextShow = \App\Models\LiveShow::toApi(\App\Models\LiveShow::next());
             body.append('_token', csrf);
             body.append('message', text);
             chatInput.value = '';
-            fetch(sendUrl, { method: 'POST', body: body })
+            fetch(sendUrl, { method: 'POST', body: body, credentials: 'same-origin' })
                 .then(function (r) { return r.json(); })
                 .then(function (res) {
-                    if (!res.ok) { chatInput.value = text; showChatError(res.error || 'Could not send.'); }
+                    if (!res || !res.ok) {
+                        chatInput.value = text;
+                        showChatError((res && res.error) || 'Could not send.');
+                        return;
+                    }
+                    // Optimistic: show our message at once; the hub broadcast
+                    // that follows is deduped by id in addMsg().
+                    if (res.message) {
+                        addMsg(res.message);
+                    } else if (res.id) {
+                        addMsg({ id: res.id, user_id: meId, sender_role: 'user', message: text, created_at: '', name: 'You' });
+                    }
                 })
                 .catch(function () { chatInput.value = text; showChatError('Could not send. Check your connection.'); });
         });
@@ -482,17 +586,19 @@ $nextShow = \App\Models\LiveShow::toApi(\App\Models\LiveShow::next());
         serverTime: <?= json_encode(gmdate('Y-m-d\TH:i:s\Z')) ?>
     });
 
-    /* The countdown ticks locally between the 5s polls; the number itself
+    /* The countdown ticks locally between state updates; the number itself
        always comes from the server's clock. */
     setInterval(tickCountdown, 1000);
 
-    function poll() {
-        fetch(stateUrl, { headers: { 'Accept': 'application/json' } })
-            .then(function (r) { return r.json(); })
-            .then(applyState)
-            .catch(function () {});
-    }
-    setInterval(poll, 5000);
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+    startRealtime();
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) { return; }
+        if (fallbackTimer) { pollNow(); }
+        if (!realtime) {
+            clearTimeout(realtimeRetryTimer);
+            realtimeRetryTimer = null;
+            startRealtime();
+        }
+    });
 })();
 </script>

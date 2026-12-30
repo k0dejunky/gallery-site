@@ -2149,7 +2149,12 @@ function burn_video_watermark(string $src, string $dest, ?string $logoPath = nul
         return false;
     }
 
-    $timeoutBin = trim((string) (shell_exec('command -v timeout') ?: ''));
+    // exec() is allowed in the PHP-FPM pool while shell_exec() is disabled;
+    // probing with exec keeps this helper safe on both CLI and web scopes.
+    $timeoutOut = [];
+    $timeoutRc  = 1;
+    @exec('command -v timeout 2>/dev/null', $timeoutOut, $timeoutRc);
+    $timeoutBin = $timeoutRc === 0 ? trim((string) ($timeoutOut[0] ?? '')) : '';
     $prefix     = $timeoutBin !== '' ? 'timeout 3600 ' : '';
 
     // The logo is faded to WATERMARK_OPACITY via its alpha channel and then

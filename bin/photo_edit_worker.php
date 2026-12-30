@@ -143,6 +143,15 @@ function runBulkWatermark(int $jobId, array $job): bool
                     $config['thumb_width'],
                     $config['thumb_height']
                 );
+
+                // The source was re-encoded in place: enqueue the media
+                // pipeline rather than waiting for a periodic full-library scan
+                // to notice the newer mtime and rebuild every rung/poster.
+                try {
+                    \App\Models\BackgroundJob::enqueueVideoProcess($photoId);
+                } catch (\Throwable $e) {
+                    error_log('[photo-edit] could not queue video processing for photo ' . $photoId . ': ' . $e->getMessage());
+                }
             } else {
                 if (!@copy($path, $backup)) {
                     throw new RuntimeException('could not back up the original');

@@ -89,36 +89,28 @@ class AnalyticsController extends Controller
      */
     private static function queueReparse(string $from, string $to): bool
     {
-        $lockDir = dirname(__DIR__, 2) . '/storage/logs';
-        if (!is_dir($lockDir)) {
-            @mkdir($lockDir, 0775, true);
-        }
-
-        $lockFile = $lockDir . '/reparse.lock';
-        $lock     = @fopen($lockFile, 'c');
-
-        if ($lock === false) {
+        // Event-driven queue: the admin analytics_reparse worker runs
+        // bin/aggregate_access_log.php as a CLI process (single-flight through
+        // its own access-stats.lock). The old code exec'd PHP_BINARY (the
+        // php-fpm master under FPM - it cannot run a script), took a lock that
+        // did not coordinate with the CLI worker's lock, and released it
+        // before the child even started.
+        if (\App\Models\BackgroundJob::activeJobFor(\App\Models\BackgroundJob::TYPE_ANALYTICS_REPARSE) !== null) {
             return false;
         }
 
-        // One re-parse at a time, and never alongside another one.
-        if (!flock($lock, LOCK_EX | LOCK_NB)) {
-            fclose($lock);
+        try {
+            \App\Models\BackgroundJob::enqueue(
+                \App\Models\BackgroundJob::TYPE_ANALYTICS_REPARSE,
+                ['from' => $from, 'to' => $to],
+                'analytics_reparse',
+                4
+            );
+        } catch (\Throwable $e) {
+            error_log('[analytics] could not queue re-parse: ' . $e->getMessage());
+
             return false;
         }
-
-        $cmd = sprintf(
-            '%s %s --from=%s --to=%s >> %s 2>&1 &',
-            escapeshellarg(PHP_BINARY),
-            escapeshellarg(dirname(__DIR__, 2) . '/bin/aggregate_access_log.php'),
-            escapeshellarg($from),
-            escapeshellarg($to),
-            escapeshellarg($lockDir . '/reparse.log')
-        );
-
-        exec($cmd);
-        flock($lock, LOCK_UN);
-        fclose($lock);
 
         return true;
     }

@@ -29,7 +29,10 @@ class PhotoJob
                 json_encode(['direction' => $direction, 'photo_ids' => $photoIds]),
             ]
         );
-        return (int) Database::connection()->lastInsertId();
+        $id = (int) Database::connection()->lastInsertId();
+        \App\Core\Cache::signal('gallery:wake:photo-edit');
+
+        return $id;
     }
 
     /** Queue a bulk-caption job for the selected photos. */
@@ -48,7 +51,10 @@ class PhotoJob
             ]
         );
 
-        return (int) Database::connection()->lastInsertId();
+        $id = (int) Database::connection()->lastInsertId();
+        \App\Core\Cache::signal('gallery:wake:photo-edit');
+
+        return $id;
     }
 
     /** Queue a bulk-delete job for the selected photos. */
@@ -67,7 +73,10 @@ class PhotoJob
             ]
         );
 
-        return (int) Database::connection()->lastInsertId();
+        $id = (int) Database::connection()->lastInsertId();
+        \App\Core\Cache::signal('gallery:wake:photo-edit');
+
+        return $id;
     }
 
     /**
@@ -96,7 +105,10 @@ class PhotoJob
             ]
         );
 
-        return (int) Database::connection()->lastInsertId();
+        $id = (int) Database::connection()->lastInsertId();
+        \App\Core\Cache::signal('gallery:wake:photo-edit');
+
+        return $id;
     }
 
     /** Record the backups taken so far for a watermark job (drives undo). */

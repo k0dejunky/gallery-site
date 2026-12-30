@@ -7,6 +7,7 @@ use App\Core\Controller;
 use App\Core\Database;
 use App\Core\Housekeeping;
 use App\Models\AuditLog;
+use App\Models\BackgroundJob;
 use App\Models\Theme;
 
 /**
@@ -38,7 +39,7 @@ class SystemController extends Controller
     {
         $this->viewAdmin('system', [
             'backups'     => $this->backups(),
-            'backupRunning' => file_exists($this->backupDir . '/.running'),
+            'backupRunning' => file_exists($this->backupDir . '/.running') || $this->backupJobActive(),
             'backupFailure' => Housekeeping::consumeBackupFailure(),
             'lastSync'    => $this->lastSyncStatus(),
             'variants'    => $this->variantStats(),
@@ -1079,15 +1080,21 @@ class SystemController extends Controller
     {
         // The variant stats stat() every photo three times - 20,500 calls
         // on production - and the answer only changes when a rendition is
-        // built or removed. It is cached for an hour.
+        // built or removed. It is cached for an hour. "running" is NOT cached:
+        // it is the live state of the queued variants_regen job (the old
+        // marker file could be left behind by a failed spawn and then claimed
+        // regeneration was running for ever).
         $cached = $this->cachedValue('variant-stats', 3600);
-        if ($cached !== null) {
-            return $cached;
+        $result = $cached !== null ? $cached : $this->computeVariantStats();
+        if ($cached === null) {
+            $this->storeValue('variant-stats', $result, 3600);
         }
 
-        $result = $this->computeVariantStats();
-
-        $this->storeValue('variant-stats', $result, 3600);
+        try {
+            $result['running'] = BackgroundJob::isActiveType(BackgroundJob::TYPE_VARIANTS_REGEN);
+        } catch (\Throwable $e) {
+            $result['running'] = false;
+        }
 
         return $result;
     }
@@ -1119,86 +1126,49 @@ class SystemController extends Controller
             'missing_thumb' => $missingThumb,
             'missing_web'   => $missingWeb,
             'broken'        => $broken,
-            'running'       => file_exists($this->backupDir . '/.variants'),
+            'running'       => false,
         ];
     }
 
     /**
-     * Rebuild every missing thumbnail/web variant in a detached background
-     * process (hundreds of ffmpeg/GD passes would outlive any request).
+     * Queue the missing-variant regeneration as an event-driven background job
+     * (variants_regen, run by gallery-jobs@media). Fixes the whole class of
+     * bugs the old hand-built spawn had under PHP-FPM: shell_exec is disabled
+     * in the FPM pool (so the request 500'd after touching the lock marker and
+     * the marker stayed for ever), PHP_BINARY is php-fpm rather than a CLI
+     * interpreter, and the generated worker parsed .env with parse_ini_file(),
+     * which rejects '#' comment lines with parentheses.
      */
     public function variantsRegenerate(): void
     {
         // Super admin only: this one changes what every visitor
         // sees (or deletes files, or rebuilds the whole library).
         Auth::requirePermission('system_ops');
-        $marker = $this->backupDir . '/.variants';
 
-        if (file_exists($marker)) {
+        // A marker from the old spawn implementation may still exist on an
+        // upgraded box; it is no longer meaningful.
+        @unlink($this->backupDir . '/.variants');
+
+        if (BackgroundJob::isActiveType(BackgroundJob::TYPE_VARIANTS_REGEN)) {
             $this->flash('error', 'Variant regeneration is already running.');
             $this->redirect('/admin/system');
         }
 
-        @touch($marker);
-        @mkdir($this->storage . '/logs', 0775, true);
-
-        // The worker script lives in the project so admins can also run it
-        // by hand over SSH; a tiny bash runner clears the marker on exit.
-        $worker = $this->storage . '/scripts/regen_variants.php';
-        @mkdir(dirname($worker), 0775, true);
-        file_put_contents($worker, $this->regenScriptBody());
-        chmod($worker, 0644);
-
-        $script = sys_get_temp_dir() . '/gallery-variants.sh';
-        file_put_contents($script, '#!/bin/bash' . "\n"
-            . escapeshellarg(PHP_BINARY) . ' -d memory_limit=512M ' . escapeshellarg($worker) . "\n"
-            . 'rm -f ' . escapeshellarg($marker) . "\n");
-        chmod($script, 0700);
+        try {
+            $jobId = BackgroundJob::enqueue(BackgroundJob::TYPE_VARIANTS_REGEN, [], 'variants_regen', 3);
+            // The missing-variant counts are cached for an hour; drop the
+            // cached copy so the refreshed page measures again once the job
+            // has run.
+            @unlink($this->root . '/storage/cache/system-variant-stats.json');
+        } catch (\Throwable $e) {
+            $this->flash('error', 'Could not queue variant regeneration: ' . $e->getMessage());
+            $this->redirect('/admin/system');
+        }
 
         AuditLog::record(Auth::user()['id'] ?? null, 'create', 'system_variants', null,
-            'Started background media variant regeneration');
-        @shell_exec('setsid nohup bash ' . escapeshellarg($script)
-            . ' > ' . escapeshellarg($this->storage . '/logs/variants.log') . ' 2>&1 &');
-
-        $this->flash('success', 'Variant regeneration started — refresh this page for progress.');
+            'Queued background media variant regeneration (job #' . $jobId . ')');
+        $this->flash('success', 'Variant regeneration queued — refresh this page for progress.');
         $this->redirect('/admin/system');
-    }
-
-    /**
-     * Standalone worker: regenerate missing thumb_/web_ variants for every
-     * photo row. Safe to re-run; identical to the CLI repair script.
-     */
-    private function regenScriptBody(): string
-    {
-        return <<<'PHP'
-<?php
-declare(strict_types=1);
-$root = __DIR__ . '/../..';
-require $root . '/app/Core/helpers.php';
-$config = require $root . '/config/app.php';
-$uploadsDir = $config['uploads']['dir'];
-$env = parse_ini_file($root . '/.env');
-$pdo = new PDO(sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
-    $env['GALLERY_DB_HOST'], $env['GALLERY_DB_PORT'], $env['GALLERY_DB_NAME']),
-    $env['GALLERY_DB_USER'], $env['GALLERY_DB_PASSWORD'],
-    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-$rows = $pdo->query('SELECT filename, is_video FROM photos')->fetchAll(PDO::FETCH_ASSOC);
-foreach ($rows as $row) {
-    $src = $uploadsDir . '/' . $row['filename'];
-    if (!is_file($src)) continue;
-    $thumb = $uploadsDir . '/thumb_' . $row['filename'];
-    $web   = $uploadsDir . '/web_' . $row['filename'];
-    if (!empty($row['is_video'])) {
-        if (!is_file($thumb)) create_video_thumbnail($src, $thumb, $config['uploads']['thumb_width'], $config['uploads']['thumb_height']);
-        continue;
-    }
-    if (!is_file($thumb) || !is_file($web)) {
-        create_image_variants($src, $web, $thumb, $config['uploads']['web_max_width'], $config['uploads']['thumb_width'], $config['uploads']['thumb_height']);
-        echo '.', flush();
-    }
-}
-echo "\nDONE\n";
-PHP;
     }
 
     // ------------------------------------------------------------------
@@ -1463,80 +1433,49 @@ PHP;
         return array_values($out);
     }
 
+    private function backupJobActive(): bool
+    {
+        try {
+            return BackgroundJob::activeJobFor(BackgroundJob::TYPE_BACKUP_CREATE) !== null;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * Queue the admin "Create backup now" action. The job worker runs
+     * bin/gallery_backup.php - the same hardened writer the monthly cron uses
+     * (streamed tar|split, cat|zcat verification, disk pre-flight, prune only
+     * after a verified offsite sync). The old controller had a diverged inline
+     * bash copy spawned through shell_exec(), which is disabled in PHP-FPM.
+     */
     public function backupCreate(): void
     {
-        if (file_exists($this->backupDir . '/.running')) {
+        Auth::requirePermission('system_ops');
+
+        $runningFile = $this->backupDir . '/.running';
+        if (is_file($runningFile)) {
+            $mtime = @filemtime($runningFile);
+            if ($mtime !== false && time() - (int) $mtime > 6 * 3600) {
+                @unlink($runningFile); // stale lock from a hard-killed backup
+            }
+        }
+
+        if (is_file($runningFile) || $this->backupJobActive()) {
             $this->flash('error', 'A backup is already running.');
             $this->redirect('/admin/system');
         }
 
-        // Multi-GB libraries take many minutes, so run detached and let the
-        // user watch the list below; .running marks work in progress.
-        @touch($this->backupDir . '/.running');
-        @mkdir($this->storage . '/logs', 0775, true);
-
-        $db    = config('database');
-        $stamp = date('Ymd-His');
-
-        $mysqldump = 'mysqldump --single-transaction --quick --no-tablespaces'
-            . ' -h ' . escapeshellarg((string) ($db['host'] ?? '127.0.0.1'))
-            . ' -P ' . (int) ($db['port'] ?? 3306)
-            . ' -u ' . escapeshellarg((string) ($db['username'] ?? ''))
-            . ' ' . escapeshellarg((string) ($db['database'] ?? ''));
-
-        $script = sys_get_temp_dir() . '/gallery-backup.sh';
-        // NOTE: GNU tar cannot append to a compressed archive, so the SQL
-        // dump ships as its own .sql.gz next to the media .tar.gz.
-        $body = <<<BASH
-#!/bin/bash
-set -e
-cd {ROOT}
-trap 'rm -f {BACKUPDIR}/.running; if [ ! -f {BACKUPDIR}/.last_ok ]; then echo "\$(date "+%F %T") backup aborted (dump/tar/verify failed)" >> {BACKUPDIR}/.failed; fi' EXIT
-rm -f {BACKUPDIR}/.failed {BACKUPDIR}/.last_ok
-DUMP=\$(mktemp /tmp/gallery-dump-XXXXXX.sql)
-MYSQL_PWD={DBPASS} {MYSQLDUMP} > "\$DUMP"
-TARGET={BACKUPDIR}/gallery-backup-{STAMP}.tar.gz
-SQLT={BACKUPDIR}/gallery-db-{STAMP}.sql.gz
-tar czf "\$TARGET" --warning=no-file-changed --ignore-failed-read -C {ROOT} storage/uploads
-test \$? -le 1
-gzip -c "\$DUMP" > "\$SQLT"
-rm -f "\$DUMP"
-gzip -t "\$TARGET" || { echo "\$(date "+%F %T") media archive verification failed: \$TARGET" >> {BACKUPDIR}/.failed; exit 1; }
-gzip -t "\$SQLT" || { echo "\$(date "+%F %T") db dump verification failed: \$SQLT" >> {BACKUPDIR}/.failed; exit 1; }
-# Split the media archive into 4 GiB parts so offsite sync can run
-# several streams at once. Reassemble with:
-#   cat <name>.tar.gz.part-* > <name>.tar.gz
-split -b 4G -d "\$TARGET" "\$TARGET.part-"
-PARTS=\$(ls -1 "\$TARGET".part-* | wc -l)
-test "\$PARTS" -ge 1 || { echo "\$(date "+%F %T") split failed for \$TARGET" >> {BACKUPDIR}/.failed; exit 1; }
-(cd {BACKUPDIR} && sha256sum \$(basename "\$TARGET").part-* > \$(basename "\$TARGET").sha256)
-rm -f "\$TARGET"
-SYNC_RC=0
-{SYNCBLOCK}
-printf '{"ok":true,"at":"%s","file":"%s","parts":%d,"db":"%s","sync_rc":%s}\\n' "\$(date +%FT%T)" "\$(basename "\$TARGET")" "\$PARTS" "\$(basename "\$SQLT")" "\$SYNC_RC" > {BACKUPDIR}/.last_sync
-touch {BACKUPDIR}/.last_ok
-rm -f {BACKUPDIR}/.running
-trap - EXIT
-BASH;
-        $syncCmd = trim((string) env_value('BACKUP_SYNC_CMD', ''));
-        $syncBlock = $syncCmd !== ''
-            ? 'if [ -n "{SYNCCMD}" ]; then' . "\n" . '  {SYNCCMD} || SYNC_RC=$?' . "\n" . 'fi'
-            : ':';
-        $body = str_replace(
-            ['{MYSQLDUMP}', '{BACKUPDIR}', '{STAMP}', '{ROOT}', '{SYNCBLOCK}', '{SYNCCMD}', '{DBPASS}'],
-            [$mysqldump, escapeshellarg($this->backupDir), $stamp, escapeshellarg($this->root), $syncBlock, $syncCmd, escapeshellarg((string) ($db['password'] ?? ''))],
-            $body
-        );
-        file_put_contents($script, $body);
-        chmod($script, 0700);
-
-        // setsid + nohup so the job survives the FPM request ending.
-        @shell_exec('setsid nohup bash ' . escapeshellarg($script)
-            . ' > ' . escapeshellarg($this->storage . '/logs/backup.log') . ' 2>&1 &');
+        try {
+            $jobId = BackgroundJob::enqueue(BackgroundJob::TYPE_BACKUP_CREATE, [], 'backup_create', 3);
+        } catch (\Throwable $e) {
+            $this->flash('error', 'Could not queue the backup: ' . $e->getMessage());
+            $this->redirect('/admin/system');
+        }
 
         AuditLog::record(Auth::user()['id'] ?? null, 'create', 'system_backup', null,
-            'Started background backup (' . $stamp . ')');
-        $this->flash('success', 'Backup started in the background — refresh this page to check progress.');
+            'Queued background backup (job #' . $jobId . ')');
+        $this->flash('success', 'Backup queued — it starts in the background; refresh this page to check progress.');
         $this->redirect('/admin/system');
     }
 

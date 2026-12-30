@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Core\Database;
 use App\Models\AutoPostQueue;
+use App\Models\BackgroundJob;
 use App\Models\Gallery;
 use App\Models\Photo;
 
@@ -166,6 +167,15 @@ class LiveRecording
                 . ' (check storage/live-recordings ownership)');
         }
         \App\Core\Cache::bump('gallery');
+
+        // A recorded live stream is a new video: queue the same event-driven
+        // pipeline an upload gets (dimensions, duration, poster, ladder rungs,
+        // public sample clip, chapters) instead of waiting for a cron scan.
+        try {
+            BackgroundJob::enqueueVideoProcess($photoId);
+        } catch (\Throwable $e) {
+            error_log('[live] could not queue video processing for photo ' . $photoId . ': ' . $e->getMessage());
+        }
 
         // Auto-post to X + Reddit like any new gallery. A queue failure must
         // not undo a successful import.

@@ -104,7 +104,8 @@
             reply: root.getAttribute('data-endpoint-reply') || '',
             pin: root.getAttribute('data-endpoint-pin') || '',
             remove: root.getAttribute('data-endpoint-remove') || '',
-            poll: root.getAttribute('data-endpoint-poll') || ''
+            poll: root.getAttribute('data-endpoint-poll') || '',
+            realtime: root.getAttribute('data-endpoint-realtime') || ''
         };
         this.list = qs('.chat-list', root);
         this.form = qs('.chat-inputrow', root);
@@ -128,6 +129,7 @@
         this.unread = 0;
         this.typingTimer = null;
         this.lastTypingPing = 0;
+        this.pollEpoch = 0;
         this.baseTitle = document.title;
         this.draftKey = 'chat-draft:' + this.mode + ':' + this.cid;
         this.init();
@@ -201,17 +203,19 @@
         // Typing: ping the other side (throttled), and show their state.
         this.typingEl && this.typingEl.classList.remove('is-visible');
 
-        if (this.mode === 'member') {
-            // POLLING, not SSE, on the web. An event stream holds a PHP-FPM
-            // worker for its whole duration (~30 s), so one viewer = one
-            // worker and a live audience could exhaust the pool. The 4 s
-            // poll delivers the same messages (and typing/read state) from
-            // the same endpoints, and a request is over in milliseconds.
-            // The stream stays available for a future push transport; the
-            // Android operator bridge keeps its own SSE endpoint.
-            this.startPoll(4000);
-        }
-        if (this.mode === 'admin') { this.startPoll(5000); }
+        // Realtime-first: the long-running SSE hub (bin/realtime_hub.php)
+        // pushes member and admin chat updates; short polling (1.5s) is only
+        // the fallback when the token or hub is unreachable, and the client
+        // retries the hub every ~10s. The hub is one process for all viewers,
+        // so this never pins a PHP-FPM worker per tab.
+        this.startRealtime();
+        var selfVis = this;
+        document.addEventListener('visibilitychange', function () {
+            if (document.hidden || selfVis.source || selfVis.realtimeStarting) { return; }
+            clearTimeout(selfVis.realtimeRetryTimer);
+            selfVis.realtimeRetryTimer = null;
+            selfVis.startRealtime();
+        });
 
         // Start at the newest message.
         var self2 = this;
@@ -745,11 +749,22 @@
             try { data = JSON.parse(xhr.responseText || '{}'); ok = !!data.ok; } catch (err) { ok = xhr.status >= 200 && xhr.status < 400; }
             if (!ok) { self.failRow(row, text); return; }
             row.removeAttribute('data-tmp');
-            if (data.user_message_id || data.message_id) {
-                row.setAttribute('data-id', String(data.user_message_id || data.message_id));
+            var sentId = parseInt(data.user_message_id || data.message_id || '0', 10) || 0;
+            if (sentId > 0) {
+                // The realtime stream may have delivered the stored row before
+                // the POST response arrived: replace the optimistic bubble
+                // with the server row instead of rendering it twice.
+                var existing = self.row(sentId);
+                if (existing && existing !== row) {
+                    if (row.parentNode) { row.parentNode.removeChild(row); }
+                    row = existing;
+                } else {
+                    row.setAttribute('data-id', String(sentId));
+                }
             }
-            if (ticks) { ticks.textContent = '✓'; }
-            self.latestId = Math.max(self.latestId, parseInt(row.getAttribute('data-id') || '0', 10) || 0);
+            var rowTicks = qs('.chat-ticks', row) || ticks;
+            if (rowTicks) { rowTicks.textContent = '✓'; }
+            self.latestId = Math.max(self.latestId, parseInt(row.getAttribute('data-id') || '0', 10) || sentId);
             // Let the host page (the admin inbox's list) refresh its waiting
             // badge as soon as a reply lands.
             try {
@@ -994,7 +1009,7 @@
         }
     };
 
-    /* -------------------------------------------------------- typing/SSE */
+    /* -------------------------------------------------- typing / realtime */
 
     ChatApp.prototype.showTyping = function (on) {
         if (!this.typingEl) { return; }
@@ -1002,37 +1017,120 @@
         if (on) { this.typingEl.setAttribute('aria-label', (this.mode === 'member' ? 'Amethyst is typing' : 'The member is typing')); }
     };
 
-    ChatApp.prototype.connectStream = function () {
-        var self = this;
-        if (!this.endpoints.stream) { return; }
-        var url = this.endpoints.stream + (this.endpoints.stream.indexOf('?') >= 0 ? '&' : '?') + 'since=' + this.latestId;
-        var es = new EventSource(url, { withCredentials: true });
-        es.onmessage = function (e) {
-            var data;
-            try { data = JSON.parse(e.data); } catch (err) { return; }
-            if (!data || !data.ok) { return; }
-            if (data.messages && data.messages.length) { self.receive(data.messages); }
-            if (typeof data.typing !== 'undefined') { self.showTyping(data.typing); }
-            if (typeof data.read_through !== 'undefined') { self.setReadThrough(data.read_through); }
-            if (data.latestId) { self.latestId = Math.max(self.latestId, parseInt(data.latestId, 10) || 0); }
-            if (data.mode) { self.root.setAttribute('data-ai-mode', data.mode); }
-        };
-        es.onerror = function () { /* EventSource reconnects on its own */ };
-        this.stream = es;
+    /** Apply one state payload: an SSE event or a poll response. */
+    ChatApp.prototype.applyPayload = function (res) {
+        if (!res || !res.ok) { return; }
+        if (res.messages && res.messages.length) { this.receive(res.messages); }
+        if (typeof res.typing !== 'undefined') { this.showTyping(res.typing); }
+        if (typeof res.read_through !== 'undefined') { this.setReadThrough(res.read_through); }
+        if (res.latestId) { this.latestId = Math.max(this.latestId, parseInt(res.latestId, 10) || 0); }
+        if (res.mode) { this.root.setAttribute('data-ai-mode', res.mode); }
     };
 
-    /** Poll for new messages (admin mode, and the member fallback). */
+    /** Close the realtime EventSource, if any. */
+    ChatApp.prototype.closeRealtime = function () {
+        if (this.source) {
+            try { this.source.close(); } catch (e) { /* ignore */ }
+            this.source = null;
+        }
+    };
+
+    /** Stop the fallback poll timer (called when realtime reconnects). */
+    ChatApp.prototype.stopPoll = function () {
+        if (this.pollTimer) {
+            clearInterval(this.pollTimer);
+            this.pollTimer = null;
+        }
+        // Invalidate any fallback fetch still in flight so an older poll
+        // response cannot overwrite the state the realtime stream just sent.
+        this.pollEpoch += 1;
+    };
+
+    ChatApp.prototype.scheduleRealtimeRetry = function () {
+        var self = this;
+        if (this.realtimeRetryTimer) { return; }
+        this.realtimeRetryTimer = setTimeout(function () {
+            self.realtimeRetryTimer = null;
+            if (document.hidden) { self.scheduleRealtimeRetry(); return; }
+            self.startRealtime();
+        }, 10000);
+    };
+
+    /**
+     * Realtime-first transport: exchange the session for a short-lived hub
+     * token, then open one EventSource to the long-running SSE hub. One hub
+     * process serves every viewer, so this does not pin a PHP-FPM worker per
+     * tab. If the token or stream fails, fall back to short polling (1.5s)
+     * and retry the hub every ~10s.
+     */
+    ChatApp.prototype.startRealtime = function () {
+        var self = this;
+        if (!this.endpoints.realtime) {
+            this.startPoll(1500);
+            return;
+        }
+        if (this.realtimeStarting || this.source) { return; }
+        clearTimeout(this.realtimeRetryTimer);
+        this.realtimeRetryTimer = null;
+        this.realtimeStarting = true;
+        var sep = this.endpoints.realtime.indexOf('?') >= 0 ? '&' : '?';
+        var url = this.endpoints.realtime + sep +
+            (this.mode === 'admin'
+                ? 'scope=admin_chat&conversation=' + encodeURIComponent(this.cid)
+                : 'scope=chat');
+        fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+            .then(function (r) {
+                return r.json().then(function (data) {
+                    if (!r.ok) { throw new Error((data && data.error) || ('HTTP ' + r.status)); }
+                    return data;
+                });
+            })
+            .then(function (res) {
+                self.realtimeStarting = false;
+                if (!res || !res.ok || !res.token || !res.stream) {
+                    throw new Error('Realtime token unavailable');
+                }
+                self.stopPoll();
+                self.closeRealtime();
+                var streamBase = res.stream;
+                var streamUrl = streamBase + (streamBase.indexOf('?') >= 0 ? '&' : '?') +
+                    'token=' + encodeURIComponent(res.token) +
+                    '&since=' + encodeURIComponent(self.latestId);
+                var es = new EventSource(streamUrl, { withCredentials: true });
+                self.source = es;
+                es.onmessage = function (e) {
+                    var data;
+                    try { data = JSON.parse(e.data); } catch (err) { return; }
+                    self.applyPayload(data);
+                };
+                es.onerror = function () {
+                    if (self.source !== es) { return; }
+                    self.closeRealtime();
+                    self.startPoll(1500);
+                    self.scheduleRealtimeRetry();
+                };
+            })
+            .catch(function () {
+                self.realtimeStarting = false;
+                self.startPoll(1500);
+                self.scheduleRealtimeRetry();
+            });
+    };
+
+    /** Poll for new messages (fallback when the realtime hub is unavailable). */
     ChatApp.prototype.startPoll = function (intervalMs) {
         var self = this;
         if (!this.endpoints.poll) {
-            if (this.mode !== 'member') { return; }
-            // The member page names its endpoints explicitly; the poll lives
-            // beside the stream on the same base.
-            this.endpoints.poll = this.endpoints.stream.replace(/\/stream(\?.*)?$/, '/poll');
+            if (this.mode !== 'member' || !this.endpoints.stream) { return; }
+            // Older markup named only the stream; the poll lives beside it as
+            // /messages (the alias route), never /poll on the stream base.
+            this.endpoints.poll = this.endpoints.stream.replace(/\/stream(\?.*)?$/, '/messages');
         }
         if (!this.endpoints.poll) { return; }
+        if (this.pollTimer) { return; } // at most one fallback poll timer
         var inFlight = false;
-        this.pollTimer = setInterval(function () {
+        var epoch = ++this.pollEpoch;
+        var tick = function () {
             if (inFlight || document.hidden) { return; }
             inFlight = true;
             var url = self.endpoints.poll + (self.endpoints.poll.indexOf('?') >= 0 ? '&' : '?') +
@@ -1040,14 +1138,14 @@
             fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
                 .then(function (r) { return r.json(); })
                 .then(function (res) {
-                    if (!res || !res.ok) { return; }
-                    if (res.messages && res.messages.length) { self.receive(res.messages); }
-                    if (typeof res.typing !== 'undefined') { self.showTyping(res.typing); }
-                    if (typeof res.read_through !== 'undefined') { self.setReadThrough(res.read_through); }
+                    if (epoch !== self.pollEpoch) { return; } // realtime took over
+                    self.applyPayload(res);
                 })
                 .catch(function () { /* transient */ })
                 .finally(function () { inFlight = false; });
-        }, intervalMs || 5000);
+        };
+        this.pollTimer = setInterval(tick, intervalMs || 1500);
+        tick();
     };
 
 

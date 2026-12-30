@@ -54,7 +54,10 @@ class VideoProject
             'INSERT INTO video_export_jobs (project_id, status, progress, metadata_json) VALUES (?, \'queued\', 0, ?)',
             [$projectId, $metadata]
         );
-        return (int) Database::connection()->lastInsertId();
+        $id = (int) Database::connection()->lastInsertId();
+        \App\Core\Cache::signal('gallery:wake:video-export');
+
+        return $id;
     }
 
     public static function exportJob(int $id, int $userId): ?array

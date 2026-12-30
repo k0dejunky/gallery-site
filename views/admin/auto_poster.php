@@ -474,8 +474,13 @@ $platformPath  = $platform === 'x' ? url('/admin/auto-poster') : url('/admin/aut
         <?php if (strtolower((string) $platform) === 'reddit'): ?>
             <?php
             $browserDir  = dirname(__DIR__, 2) . '/storage/reddit-browser';
+            $nodeOut     = [];
+            $nodeRc      = 1;
             $nodeVer     = '';
-            try { $nodeVer = (string) @shell_exec('node --version 2>/dev/null'); } catch (\Throwable $e) {}
+            try {
+                @exec('node --version 2>/dev/null', $nodeOut, $nodeRc);
+                $nodeVer = $nodeRc === 0 ? trim((string) ($nodeOut[0] ?? '')) : '';
+            } catch (\Throwable $e) {}
             $nodeOk      = trim($nodeVer) !== '';
             $playwrightOk = is_dir($browserDir . '/node_modules/playwright');
             $sessionFile = $browserDir . '/session.json';

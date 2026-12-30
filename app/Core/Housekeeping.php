@@ -50,7 +50,11 @@ class Housekeeping
             // (variant/video bursts), alert the admin immediately so a CPU storm
             // like the one that took the site down is caught before it does.
             try {
-                $ffmpegCount = (int) trim((string) shell_exec('pgrep -fc ffmpeg 2>/dev/null'));
+                // exec() works in the FPM pool too (shell_exec is disabled there).
+                $pgrepOut = [];
+                $pgrepRc  = 1;
+                @exec('pgrep -fc ffmpeg 2>/dev/null', $pgrepOut, $pgrepRc);
+                $ffmpegCount = (int) trim((string) ($pgrepOut[0] ?? '0'));
                 $out['ffmpeg_count'] = $ffmpegCount;
                 if ($ffmpegCount >= 6) {
                     Mailer::adminAlert(
@@ -262,6 +266,9 @@ class Housekeeping
             $out['disk_breakdown'] = self::step('disk_breakdown', fn () => \App\Core\DiskUsage::refresh() !== null, $out);
             $out['chat_prunes'] = self::step('chat_prunes', fn () => self::pruneChatRetention(), $out);
             $out['visit_prunes'] = self::step('visit_prunes', fn () => self::pruneVisitHistory(), $out);
+            // Keep the event-driven job table bounded: finished rows are only
+            // history for the admin/status queries.
+            $out['jobs_pruned'] = self::step('jobs_pruned', fn () => \App\Models\BackgroundJob::prune(30), $out);
 
             // Refer-a-friend: +7 free days to referrers whose referred members
             // have become paying.

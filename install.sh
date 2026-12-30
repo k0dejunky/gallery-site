@@ -503,6 +503,14 @@ log "Installing background worker services..."
 if [[ -f "$INSTALL_DIR/config/gallery-video-export.service" && -f "$INSTALL_DIR/config/gallery-photo-edit.service" ]]; then
     cp "$INSTALL_DIR/config/gallery-video-export.service" /etc/systemd/system/
     cp "$INSTALL_DIR/config/gallery-photo-edit.service" /etc/systemd/system/
+    if [[ -f "$INSTALL_DIR/config/gallery-jobs@.service" ]]; then
+        cp "$INSTALL_DIR/config/gallery-jobs@.service" /etc/systemd/system/
+        systemctl enable gallery-jobs@admin.service gallery-jobs@media.service gallery-jobs@chapters.service 2>/dev/null || true
+    fi
+    if [[ -f "$INSTALL_DIR/config/gallery-realtime.service" ]]; then
+        cp "$INSTALL_DIR/config/gallery-realtime.service" /etc/systemd/system/
+        systemctl enable gallery-realtime.service 2>/dev/null || true
+    fi
     systemctl daemon-reload 2>/dev/null || true
     systemctl enable gallery-video-export.service gallery-photo-edit.service 2>/dev/null || true
     ok "Worker services installed (started after first migration run)."

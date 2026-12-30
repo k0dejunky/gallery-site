@@ -97,7 +97,17 @@ class TestSuiteController extends Controller
         AuditLog::record(Auth::user()['id'] ?? null, 'create', 'test_suite_run', null,
             'Started test suite run ' . $runId . ' (' . count($ids) . ' tests)');
 
-        $this->spawnWorker($runId);
+        try {
+            $this->spawnWorker($runId);
+        } catch (\Throwable $e) {
+            @unlink(TestSuite::runPath($runId) . '.spec.php');
+            $state['status'] = 'failed';
+            $state['error'] = 'Could not queue the test run: ' . $e->getMessage();
+            $state['finished_at'] = date('c');
+            TestSuite::writeRun($state);
+            $this->json(['ok' => false, 'error' => $state['error']]);
+            return;
+        }
 
         $this->json(['ok' => true, 'run' => $runId, 'count' => count($ids)]);
     }
@@ -124,16 +134,26 @@ class TestSuiteController extends Controller
 
     private function isSafeToSpawn(): bool
     {
-        return function_exists('exec') && trim((string) ini_get('disable_functions')) !== '*';
+        return class_exists(\App\Models\BackgroundJob::class);
     }
 
-    /** Return the runId of an in-flight run, if any. */
+    /**
+     * Return the runId of an in-flight run, if any. A stale pending/running
+     * state (a worker killed before it could write the final status, or an
+     * abandoned run from the old shell_exec spawn path) must not block new runs
+     * for ever, so anything older than 6 hours is ignored.
+     */
     private function activeRunId(): ?string
     {
         foreach ($this->recentRuns() as $r) {
-            if (in_array($r['status'], ['pending', 'running'], true)) {
-                return $r['id'];
+            if (!in_array($r['status'] ?? '', ['pending', 'running'], true)) {
+                continue;
             }
+            $started = strtotime((string) ($r['started_at'] ?? ''));
+            if ($started !== false && time() - $started > 6 * 3600) {
+                continue;
+            }
+            return (string) $r['id'];
         }
         return null;
     }
@@ -155,24 +175,18 @@ class TestSuiteController extends Controller
         return $runs;
     }
 
-    /** Detach the worker so it survives the FPM request ending. */
+    /**
+     * Queue the worker instead of spawning a detached bash via shell_exec()
+     * (disabled in the PHP-FPM pool, which used to 500 after writing the
+     * pending run state and leave activeRunId() stuck for ever).
+     */
     private function spawnWorker(string $runId): void
     {
-        $spec = TestSuite::runPath($runId) . '.spec.php';
-        $log  = TestSuite::runPath($runId) . '.log';
-
-        // PHP_BINARY inside FPM is the php-fpm master, which just prints
-        // usage when given a script. Use the fixed CLI binary instead, as
-        // bin/apply_cron.php already does.
-        $php = '/usr/bin/php';
-
-        $script = sys_get_temp_dir() . '/gallery-tests-' . $runId . '.sh';
-        file_put_contents($script, '#!/bin/bash' . "\n"
-            . escapeshellarg($php) . ' ' . escapeshellarg($this->root . '/bin/test_runner.php') . ' ' . escapeshellarg($runId) . "\n"
-            . 'rm -f ' . escapeshellarg($spec) . "\n");
-        chmod($script, 0700);
-
-        @shell_exec('setsid nohup bash ' . escapeshellarg($script)
-            . ' > ' . escapeshellarg($log) . ' 2>&1 &');
+        \App\Models\BackgroundJob::enqueue(
+            \App\Models\BackgroundJob::TYPE_TEST_SUITE_RUN,
+            ['run_id' => $runId],
+            'test_suite:' . $runId,
+            3
+        );
     }
 }

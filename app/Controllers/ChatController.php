@@ -394,11 +394,20 @@ class ChatController extends Controller
         }
 
         $messages = \App\Models\ChatMessage::decorateMessages(ChatMessage::messages($cid, $since), '/chat/attachment');
+        $latestId = ChatMessage::latestId($cid);
+
+        // Polling is a read: advance the member's read pointer (and with it
+        // the operator's "seen" state on the wall/inbox) only when it moved.
+        // Calling markRead unconditionally would bump the chat cache every
+        // second for every open tab.
+        if ($latestId > (int) ($conv['last_read_message_id'] ?? 0)) {
+            ChatMessage::markRead($cid, $latestId);
+        }
 
         $this->json([
             'ok'           => true,
             'messages'     => $messages,
-            'latestId'     => ChatMessage::latestId($cid),
+            'latestId'     => $latestId,
             'mode'         => (string) ($conv['ai_mode'] ?? 'retrieval'),
             // The same state the stream carries, so the client can run on
             // polling alone when a proxy buffers the event stream.

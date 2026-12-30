@@ -187,23 +187,26 @@ class MediaUploader
     }
 
     /**
-     * Run the expensive video post-processing (faststart remux + web rendition)
-     * in a detached background process so a multi-GB video never holds an
-     * upload request open (the gallery is committed first; the web_ rendition
-     * appears when the job finishes). Returns immediately.
+     * Queue the expensive video post-processing (poster, web rendition, full
+     * ladder, public sample clip, chapters) as an event-driven background job.
+     *
+     * This used to spawn a detached PHP one-liner with PHP_BINARY, but under
+     * PHP-FPM PHP_BINARY is the php-fpm master (not a CLI interpreter), so the
+     * spawn silently produced nothing. The committed photo id is what the job
+     * queue needs anyway; MediaUploader::commit() already enqueues it, and this
+     * helper remains for callers that only have the saved path.
      */
     public static function finalizeVideoAsync(string $path): void
     {
-        $bootstrap = realpath(__DIR__ . '/../bootstrap.php');
-        $code = 'require $argv[1]; faststart_video_if_needed($argv[2]);'
-            . ' create_video_web_rendition($argv[2], dirname($argv[2]) . "/web_" . basename($argv[2]));'
-            . ' create_video_sample_clip($argv[2], video_sample_path(basename($argv[2])));';
-        // setsid detaches the job into its own session so the php-fpm worker's
-        // cleanup on request completion can't reap it (nohup alone was killed).
-        $cmd = 'setsid ' . escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code)
-            . ' ' . escapeshellarg($bootstrap) . ' ' . escapeshellarg($path)
-            . ' >/dev/null 2>&1 &';
-        @exec($cmd);
+        $filename = basename($path);
+        $photo = \App\Models\Photo::findByFilename($filename);
+        if ($photo !== null) {
+            try {
+                \App\Models\BackgroundJob::enqueueVideoProcess((int) $photo['id']);
+            } catch (\Throwable $e) {
+                error_log('[video] could not queue video processing for ' . $filename . ': ' . $e->getMessage());
+            }
+        }
     }
 
     /**
@@ -246,6 +249,14 @@ class MediaUploader
 
             \App\Models\Gallery::attachPhoto($galleryId, (int) $existing['id']);
 
+            if (is_video((string) $existing['filename'])) {
+                try {
+                    \App\Models\BackgroundJob::enqueueVideoProcess((int) $existing['id']);
+                } catch (\Throwable $e) {
+                    error_log('[video] could not queue video processing for photo ' . (int) $existing['id'] . ': ' . $e->getMessage());
+                }
+            }
+
             return (int) $existing['id'];
         }
 
@@ -262,6 +273,24 @@ class MediaUploader
             $dim = media_display_dimensions($path, true);
             if ($dim !== null) {
                 \App\Models\Photo::setDimensions($photoId, $dim['w'], $dim['h'], $dim['rotation']);
+            }
+
+            // Event-driven media pipeline: poster + ladder rungs + sample clip
+            // + chapters are produced when this video is created, not by a
+            // timer scanning the whole library every 10 minutes.
+            try {
+                \App\Models\BackgroundJob::enqueueVideoProcess($photoId);
+
+                // If the target gallery is scheduled for the future, queue its
+                // sample sync at published_at so the public clip appears when
+                // the gallery actually goes live (there is no periodic sample
+                // scanner any more).
+                $galleryRow = \App\Models\Gallery::find($galleryId);
+                if (!empty($galleryRow['published_at'])) {
+                    \App\Models\BackgroundJob::enqueueGallerySampleSync($galleryId, (string) $galleryRow['published_at']);
+                }
+            } catch (\Throwable $e) {
+                error_log('[video] could not queue video processing for photo ' . $photoId . ': ' . $e->getMessage());
             }
         } else {
             $dim = media_display_dimensions($config['dir'] . '/' . $filename, false);

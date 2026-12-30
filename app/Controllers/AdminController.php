@@ -896,6 +896,13 @@ class AdminController extends Controller
 
         if ($existing !== null) {
             Gallery::attachPhoto($galleryId, (int) $existing['id']);
+            if (is_video((string) $existing['filename'])) {
+                try {
+                    \App\Models\BackgroundJob::enqueueVideoProcess((int) $existing['id']);
+                } catch (\Throwable $e) {
+                    error_log('[video] could not queue video processing for photo ' . (int) $existing['id'] . ': ' . $e->getMessage());
+                }
+            }
         } else {
             $dest = $config['dir'] . '/' . $file;
 
@@ -914,6 +921,14 @@ class AdminController extends Controller
 
             $photoId = Photo::create($file, $hash);
             Gallery::attachPhoto($galleryId, $photoId);
+
+            if (is_video($file)) {
+                try {
+                    \App\Models\BackgroundJob::enqueueVideoProcess((int) $photoId);
+                } catch (\Throwable $e) {
+                    error_log('[video] could not queue video processing for photo ' . (int) $photoId . ': ' . $e->getMessage());
+                }
+            }
         }
 
         $dir = config('app.uploads.dir') . '/pending/' . $session;

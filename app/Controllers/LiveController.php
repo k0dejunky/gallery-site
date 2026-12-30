@@ -200,22 +200,37 @@ class LiveController extends Controller
         Auth::requireLogin();
         Auth::requireSubscription();
 
-        $this->json(['ok' => true] + $this->liveState());
+        // ?chat_since=N asks only for live-chat rows newer than N (the polling
+        // fallback hands us the latest id it already rendered); without it the
+        // initial page load still gets the last up-to-200 messages.
+        $rawSince = $this->request->query('chat_since', null);
+        $chatSince = ($rawSince === null || $rawSince === '' || !is_scalar($rawSince))
+            ? -1
+            : max(0, (int) $rawSince);
+
+        $this->json(['ok' => true] + $this->liveState($chatSince));
     }
 
-    /** Live state for the member page: player URL/token + recent chat rows. */
-    private function liveState(): array
+    /**
+     * Live state for the member page: player URL/token + recent chat rows.
+     * $chatSince < 0 returns the initial up-to-200 messages; >= 0 returns only
+     * rows newer than that id (used by the incremental polling fallback).
+     */
+    private function liveState(int $chatSince = -1): array
     {
         $status = LiveSession::status();
 
         $chatMessages = [];
         $chatLatest   = 0;
         if ($status['live'] && $status['session_id'] !== null) {
+            $sid = (int) $status['session_id'];
             $chatLatest = (int) Database::run(
                 'SELECT COALESCE(MAX(id), 0) FROM live_chat_messages WHERE session_id = ?',
-                [$status['session_id']]
+                [$sid]
             )->fetchColumn();
-            $chatMessages = $this->chatRows((int) $status['session_id'], max(0, $chatLatest - 200));
+            $chatMessages = $chatSince >= 0
+                ? self::chatRows($sid, $chatSince)
+                : self::chatRows($sid, max(0, $chatLatest - 200));
         }
 
         return [
@@ -473,10 +488,26 @@ class LiveController extends Controller
                 $message,
             ]
         );
+        $id = (int) Database::connection()->lastInsertId();
 
         \App\Core\Cache::bump('chat');
 
-        $this->json(['ok' => true, 'id' => (int) Database::connection()->lastInsertId()]);
+        // Return the stored row in the same shape the hub and poll broadcast,
+        // so the sender can append its own bubble immediately instead of
+        // waiting for the next realtime tick.
+        $row = Database::run(
+            'SELECT m.id, m.user_id, m.sender_role, m.message, m.created_at, u.email
+             FROM live_chat_messages m
+             JOIN users u ON u.id = m.user_id
+             WHERE m.id = ? LIMIT 1',
+            [$id]
+        )->fetch();
+
+        $this->json([
+            'ok'      => true,
+            'id'      => $id,
+            'message' => $row !== false ? self::mapChatRow($row) : null,
+        ]);
     }
 
     /** The current chat participant: a logged-in member, or the operator app
@@ -529,7 +560,7 @@ class LiveController extends Controller
             [$sid]
         )->fetchColumn();
 
-        $rows = $this->chatRows($sid, $since);
+        $rows = self::chatRows($sid, $since);
         if ($rows !== []) {
             $this->sse($rows, $latestId);
             flush();
@@ -546,7 +577,7 @@ class LiveController extends Controller
                 [$sid]
             )->fetchColumn();
             if ($headId > $since) {
-                $rows = $this->chatRows($sid, $since);
+                $rows = self::chatRows($sid, $since);
                 if ($rows !== []) {
                     $this->sse($rows, $headId);
                     flush();
@@ -602,12 +633,17 @@ class LiveController extends Controller
 
         $this->json([
             'ok'       => true,
-            'messages' => $this->chatRows($sid, $since),
+            'messages' => self::chatRows($sid, $since),
             'latestId' => $latestId,
         ]);
     }
 
-    private function chatRows(int $sessionId, int $since): array
+    /**
+     * Chat rows for a session newer than $since, with the sender's display
+     * name. Public static so the realtime hub reuses the exact query and
+     * mapping the HTTP endpoints use (same columns, same name rule).
+     */
+    public static function chatRows(int $sessionId, int $since): array
     {
         $rows = Database::run(
             'SELECT m.id, m.user_id, m.sender_role, m.message, m.created_at, u.email
@@ -619,12 +655,22 @@ class LiveController extends Controller
         )->fetchAll();
 
         foreach ($rows as &$r) {
-            $name = (string) ($r['email'] ?? 'member');
-            $r['name'] = $r['sender_role'] === 'operator' ? 'Operator' : (strpos($name, '@') !== false ? substr($name, 0, strpos($name, '@')) : $name);
+            $r = self::mapChatRow($r);
         }
         unset($r);
 
         return $rows;
+    }
+
+    /** Add the public display name to one live-chat row (shared with the hub). */
+    public static function mapChatRow(array $r): array
+    {
+        $name = (string) ($r['email'] ?? 'member');
+        $r['name'] = ($r['sender_role'] ?? '') === 'operator'
+            ? 'Operator'
+            : (strpos($name, '@') !== false ? substr($name, 0, (int) strpos($name, '@')) : $name);
+
+        return $r;
     }
 
     private function sse(array $rows, int $latestId): void

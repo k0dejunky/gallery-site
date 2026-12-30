@@ -119,7 +119,36 @@ class Gallery
             [$id]
         );
         \App\Core\Cache::bump('gallery');
+        self::enqueueSampleSyncForGallery($id);
         self::notifyNewGalleryIfUnsent($id);
+    }
+
+    /**
+     * A gallery's public visibility changed (published, scheduled, hidden,
+     * deleted, restored): queue a sample-clip sync for its videos. The job is
+     * deduped per gallery, so calling this on every edit costs one row at most.
+     */
+    private static function enqueueSampleSyncForGallery(int $galleryId, ?string $availableAt = null): void
+    {
+        try {
+            if ($availableAt !== null) {
+                // Only a non-secret gallery that is still scheduled for the
+                // future may defer its sample sync. A secret/deleted gallery
+                // or one already live must prune/create clips immediately.
+                $state = Database::run(
+                    'SELECT is_secret, deleted_at,
+                            (published_at IS NOT NULL AND published_at > CURRENT_TIMESTAMP) AS is_future
+                     FROM galleries WHERE id = ?',
+                    [$galleryId]
+                )->fetch();
+                if ($state === false || !empty($state['is_secret']) || !empty($state['deleted_at']) || empty($state['is_future'])) {
+                    $availableAt = null;
+                }
+            }
+            \App\Models\BackgroundJob::enqueueGallerySampleSync($galleryId, $availableAt);
+        } catch (\Throwable $e) {
+            error_log('[gallery] could not queue sample sync for gallery ' . $galleryId . ': ' . $e->getMessage());
+        }
     }
 
     /**
@@ -805,6 +834,7 @@ class Gallery
         // restored one.
         \App\Core\PageCache::invalidate();
         \App\Core\DuplicateGalleries::invalidate();
+        self::enqueueSampleSyncForGallery($id);
     }
 
     /**
@@ -823,6 +853,8 @@ class Gallery
         // restored one.
         \App\Core\PageCache::invalidate();
         \App\Core\DuplicateGalleries::invalidate();
+        $publishedAt = Database::run('SELECT published_at FROM galleries WHERE id = ?', [$id])->fetchColumn();
+        self::enqueueSampleSyncForGallery($id, is_string($publishedAt) && $publishedAt !== '' ? $publishedAt : null);
     }
 
     /**
@@ -982,6 +1014,9 @@ class Gallery
         );
         \App\Core\Cache::bump('gallery');
         \App\Core\PageCache::invalidate();
+        // A scheduled gallery is not public yet: defer its sample sync until
+        // published_at so the clip appears when the gallery actually goes live.
+        self::enqueueSampleSyncForGallery($id, $publishedAt);
     }
 
     /**
@@ -1060,6 +1095,17 @@ class Gallery
             [$id]
         )->fetchAll(), 'photo_id');
 
+        // Remember the video files before the links/rows go away: photos that
+        // stay attached to another gallery keep their row, and only this queue
+        // can prune a sample clip if the deleted gallery was their only public
+        // home.
+        $videoRows = Database::run(
+            'SELECT p.id, p.filename FROM gallery_photo gp
+             INNER JOIN photos p ON p.id = gp.photo_id
+             WHERE gp.gallery_id = ? AND p.is_video = 1',
+            [$id]
+        )->fetchAll();
+
         Database::run('DELETE FROM gallery_photo WHERE gallery_id = ?', [$id]);
         // The comments of a deleted gallery go with it (the reference is
         // polymorphic, so nothing would clean them up).
@@ -1074,6 +1120,14 @@ class Gallery
         \App\Core\Cache::bump('media');
         \App\Core\DuplicateGalleries::invalidate();
         \App\Core\PageCache::invalidate();
+
+        foreach ($videoRows as $video) {
+            try {
+                \App\Models\BackgroundJob::enqueueSampleSync((int) $video['id'], (string) $video['filename']);
+            } catch (\Throwable $e) {
+                error_log('[gallery] could not queue sample prune for photo ' . (int) $video['id'] . ': ' . $e->getMessage());
+            }
+        }
     }
 
     /**

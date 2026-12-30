@@ -223,13 +223,15 @@ class LiveSession
      */
     public static function status(): array
     {
-        // Every viewer's 5s poll asked MediaMTX for its path list, so N
-        // viewers meant N/5 requests a second, each one blocking a PHP-FPM
-        // worker on a curl to the local API. The answer changes slowly (a
-        // stream is live for minutes), so it is cached for a few seconds.
+        // Every viewer used to ask MediaMTX for its path list, so N viewers
+        // meant N requests, each blocking a PHP-FPM worker on a curl to the
+        // local API. The realtime hub refreshes this once a second while
+        // viewers are connected and pushes the state to every client, so the
+        // cache is kept to one second: fresh enough to start/stop a stream
+        // promptly, shared so N viewers cost one MediaMTX probe per second.
         // The cached value still comes from MediaMTX, so the site does not
         // decide on its own whether a stream is live.
-        $cached = Cache::rememberGen('live', 'status', 3, static function (): array {
+        $cached = Cache::rememberGen('live', 'status', 1, static function (): array {
             return self::fetchStatus();
         });
 

@@ -15,6 +15,7 @@ $endpoints = [
     'react'   => url('/admin/chat/' . $cid . '/message/__MID__/react'),
     'typing'  => url('/admin/chat/' . $cid . '/typing'),
     'poll'    => url('/admin/chat/poll'),
+    'realtime' => url('/realtime/token'),
     'pin'     => url('/admin/chat/' . $cid . '/message/__MID__/pin'),
     'remove'  => url('/admin/chat/' . $cid . '/message/__MID__/delete'),
 ];

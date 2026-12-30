@@ -307,7 +307,9 @@ class SettingsController extends Controller
             return;
         }
 
-        $phpBin = PHP_BINARY;
+        // PHP_BINARY under FPM is the php-fpm master, not a CLI interpreter,
+        // and the sudoers rule only allows this explicit CLI path.
+        $phpBin = '/usr/bin/php';
         $script = dirname(__DIR__, 2) . '/bin/apply_server_optimizations.php';
         $cmd = 'sudo -n ' . escapeshellarg($phpBin) . ' ' . escapeshellarg($script) . ' 2>&1';
         $out = [];

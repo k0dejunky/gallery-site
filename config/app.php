@@ -52,7 +52,8 @@ return [
     //
     // 'web' (720p) is also what uploads build synchronously - it is the size the
     // player falls back to - while the lo/hi rungs are built in the background
-    // by bin/video_rendition_worker.php. 'maxrate'/'bufsize'/'ab' are ffmpeg
+    // by the event-driven video_process job (app/Core/VideoPipeline.php).
+    // 'maxrate'/'bufsize'/'ab' are ffmpeg
     // encoder strings, 'crf' is x264 quality (lower = better).
     'video_ladder' => [
         [
@@ -91,7 +92,7 @@ return [
     ],
 
     'video_chapters' => [
-        // Scene-detection chapter markers (bin/video_chapters_worker.php).
+        // Scene-detection chapter markers (produced by the video_process job).
         'enabled'         => true,
         // Ask the configured AI backend for nicer chapter titles instead of
         // the default "Part N" placeholders. Off by default because every

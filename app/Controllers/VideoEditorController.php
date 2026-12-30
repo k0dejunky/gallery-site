@@ -441,6 +441,17 @@ LEFT JOIN photos ph ON ph.id = p.source_photo_id
         }
         Database::run('DELETE FROM video_export_jobs WHERE id = ?', [$id]);
 
+        // The file moved/copied into the uploads root: queue the media pipeline
+        // for any photo row using it so ladder rungs/posters follow the source.
+        $photo = \App\Models\Photo::findByFilename($base);
+        if ($photo !== null) {
+            try {
+                \App\Models\BackgroundJob::enqueueVideoProcess((int) $photo['id']);
+            } catch (\Throwable $e) {
+                error_log('[video] could not queue video processing for photo ' . (int) $photo['id'] . ': ' . $e->getMessage());
+            }
+        }
+
         AuditLog::record((int) Auth::user()['id'], 'delete', 'export', $id, 'Purged exported file "' . $base . '"', null, [
             'filename' => $base,
         ]);
@@ -505,6 +516,14 @@ LEFT JOIN photos ph ON ph.id = p.source_photo_id
             }
 
             Gallery::attachPhoto($galleryId, $photoId);
+
+            // Event-driven media pipeline for the exported video (poster,
+            // ladder rungs, public sample clip, chapters).
+            try {
+                \App\Models\BackgroundJob::enqueueVideoProcess($photoId);
+            } catch (\Throwable $e) {
+                error_log('[video] could not queue video processing for photo ' . $photoId . ': ' . $e->getMessage());
+            }
 
             AuditLog::record((int) Auth::user()['id'], 'create', 'gallery', $galleryId, 'Created video gallery "' . $title . '"', null, [
                 'title' => $title, 'description' => $description, 'type' => 'videos',

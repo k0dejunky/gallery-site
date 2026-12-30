@@ -5178,6 +5178,70 @@ class TestSuite
             }
         });
 
+        $add('db.background_jobs_cycle', 'Database', 'Background jobs dedupe per key, revive after completion, retry with backoff and recover stale workers', function () {
+            $pdo = Database::connection();
+            $pdo->beginTransaction();
+            try {
+                $key = 'probe:' . bin2hex(random_bytes(6));
+                $id = \App\Models\BackgroundJob::enqueue('video_process', ['photo_id' => 1], $key, 5);
+                $same = \App\Models\BackgroundJob::enqueue('video_process', ['photo_id' => 2], $key, 5);
+                $dedupe = $id === $same;
+                $active = \App\Models\BackgroundJob::activeJobFor('video_process', $key) !== null;
+
+                // Claim only when the queue was empty, so a live box with real
+                // pending media jobs cannot make the assertion read another row.
+                $others = (int) Database::run(
+                    "SELECT COUNT(*) FROM background_jobs WHERE status='queued' AND id <> ?",
+                    [$id]
+                )->fetchColumn();
+                $claimed = $others === 0 ? \App\Models\BackgroundJob::claimNext('media', 'test') : null;
+                $claimOk = $others > 0 || ($claimed !== null && (int) $claimed['id'] === $id && (int) $claimed['attempts'] === 1);
+
+                \App\Models\BackgroundJob::complete($id, ['ok' => true]);
+                $done = Database::run('SELECT status, result_json FROM background_jobs WHERE id=?', [$id])->fetch();
+                $reviveId = \App\Models\BackgroundJob::enqueue('video_process', ['photo_id' => 3], $key, 5);
+                $revived = Database::run('SELECT status, attempts, error FROM background_jobs WHERE id=?', [$id])->fetch();
+                $revivedOk = $reviveId === $id && ($revived['status'] ?? '') === 'queued' && (int) $revived['attempts'] === 0;
+
+                // A stale running row with attempts left is re-queued; one at the
+                // attempt cap becomes error instead of spinning for ever.
+                Database::run(
+                    "UPDATE background_jobs SET status='running', attempts=1, max_attempts=3, started_at=DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 3 HOUR) WHERE id=?",
+                    [$id]
+                );
+                \App\Models\BackgroundJob::recoverStale(7200);
+                $staleQueued = Database::run('SELECT status FROM background_jobs WHERE id=?', [$id])->fetchColumn();
+
+                Database::run(
+                    "UPDATE background_jobs SET status='running', attempts=3, max_attempts=3, started_at=DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 3 HOUR) WHERE id=?",
+                    [$id]
+                );
+                \App\Models\BackgroundJob::recoverStale(7200);
+                $staleError = Database::run('SELECT status FROM background_jobs WHERE id=?', [$id])->fetchColumn();
+
+                $ok = $dedupe && $active && $claimOk
+                    && ($done['status'] ?? '') === 'done'
+                    && $revivedOk
+                    && $staleQueued === 'queued'
+                    && $staleError === 'error';
+
+                return [
+                    'pass'   => $ok,
+                    'detail' => $ok
+                        ? 'dedupe, claim, revive, stale retry and attempt-cap error all behave'
+                        : json_encode([
+                            'dedupe' => $dedupe, 'active' => $active, 'claim' => $claimOk,
+                            'done' => $done['status'] ?? null, 'revive' => $revivedOk,
+                            'staleQueued' => $staleQueued, 'staleError' => $staleError,
+                        ]),
+                ];
+            } finally {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+            }
+        });
+
         $add('system.php_errors_surface', 'System', 'The System page counts NEW PHP fatals, the ack moves only its own pointer, and a rotated log starts over', function () {
             $dir   = sys_get_temp_dir();
             $pid   = getmypid();

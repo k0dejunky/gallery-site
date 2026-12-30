@@ -16,7 +16,7 @@ do {
         $jobId = PhotoJob::claimNext();
     } catch (Throwable $error) {
         error_log('[photo-edit] claim failed: ' . $error->getMessage());
-        sleep(10);
+        \App\Core\Cache::waitSignal('gallery:wake:photo-edit', 10);
         continue;
     }
 
@@ -24,7 +24,10 @@ do {
         if ($once) {
             break;
         }
-        sleep(5);
+        // Idle in Redis BLPOP; PhotoJob::createBulk* signals this key so a
+        // queued edit starts immediately without a 5 s poll loop. The timeout
+        // is only the safety net for a missed signal / Redis restart.
+        \App\Core\Cache::waitSignal('gallery:wake:photo-edit', 15);
         continue;
     }
 

@@ -279,6 +279,53 @@ private static function localGet(string $key): ?string
     }
 
     /**
+     * Wake a long-running worker group (an event-driven background job was
+     * enqueued). Best-effort: Redis being down must never break the action that
+     * enqueued the job - the worker has a short blocking timeout fallback.
+     */
+    public static function signal(string $key): void
+    {
+        try {
+            $redis = self::connection();
+            if ($redis === null) {
+                return;
+            }
+            $redis->lPush($key, '1');
+            $redis->lTrim($key, 0, 15);
+            $redis->expire($key, 3600);
+        } catch (\Throwable $e) {
+            // Redis unavailable; the worker's timed sweep still picks it up.
+        }
+    }
+
+    /**
+     * Block the current (CLI) process until a signal arrives or the timeout
+     * expires. Idle workers sleep in Redis with zero CPU instead of running a
+     * timer scan. Without Redis it falls back to a short sleep so the caller's
+     * loop still runs.
+     */
+    public static function waitSignal(string $key, int $timeoutSeconds = 10): bool
+    {
+        $timeout = max(1, $timeoutSeconds);
+
+        try {
+            $redis = self::connection();
+            if ($redis !== null) {
+                $item = $redis->blPop([$key], $timeout);
+
+                return is_array($item) && $item !== [];
+            }
+        } catch (\Throwable $e) {
+            self::$redis = null;
+            self::$checked = false;
+        }
+
+        usleep(min($timeout, 2) * 1000000);
+
+        return false;
+    }
+
+    /**
      * A monotonically increasing generation counter for a data bucket
      * (e.g. 'gallery', 'category', 'media'). Cache keys built with
      * generation() are invalidated atomically by bump() — no wildcard

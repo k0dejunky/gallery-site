@@ -2,26 +2,53 @@
 
 Measured 2026-11-14 on production (23 GB RAM, Apache `mpm_event`, PHP-FPM 8.3).
 
-## The change that matters most: no SSE on the public web
+## Realtime: one SSE hub daemon, no FPM worker per viewer
 
-An `EventSource` (SSE) response is a PHP request that stays open for its whole
-duration (~30 s). Every web viewer with the member chat or the live page open
-therefore held **one PHP-FPM worker for 30 seconds at a time** — 30 viewers
-could occupy the entire pool.
+An `EventSource` served by PHP stays open for its whole duration and pins one
+PHP-FPM worker per viewer. The web realtime channels (member chat, admin chat
+conversation, live page) therefore do **not** go through FPM. They share one
+long-running PHP CLI daemon, `bin/realtime_hub.php` (systemd unit
+`config/gallery-realtime.service`, runs as `www-data`, `Restart=always`).
 
-The same data is already available through the JSON polls:
+- The hub listens on `tcp://127.0.0.1:8765` (override with `REALTIME_PORT`) and
+  serves a single `stream_select` loop with non-blocking sockets and per-client
+  output buffers. Slow or broken clients are dropped, memory is bounded.
+- Apache reverse-proxies `/gallery/realtime/stream` to the hub
+  (`config/gallery-alias.conf`: `ProxyPass ... flushpackets=on retry=0`), and
+  marks the path `no-gzip` alongside the legacy SSE endpoints so events flush
+  immediately.
+- Browsers first call the short-lived token endpoint `GET /realtime/token`
+  (HMAC-signed with `REALTIME_SECRET`, falling back to `GALLERY_MEDIA_KEY`;
+  scope + uid + optional conversation id + expiry). They then open an
+  `EventSource` to the hub with that token. The hub verifies the token itself
+  (`App\Core\Realtime::verifyToken`), so it needs no PHP session.
+- **Idle cost is zero database work**: with no connected clients the hub just
+  blocks in `stream_select` and touches its heartbeat. While clients are
+  connected it ticks ~200 ms and queries once per conversation / scope per tick
+  (member chat, admin chat conversation, or one live status probe shared by
+  all viewers).
+- Scopes:
+  - `chat`: member conversation messages, typing and operator read-through;
+    delivering messages advances the member's read receipt.
+  - `admin_chat`: one conversation for an admin (messages, member typing,
+    member read-through) and refreshes operator presence every ~10s.
+  - `live`: stream state (`live`, viewers, paused, stream key, per-user
+    playback token, next show, server time) plus incremental live-chat rows.
+    State is pushed at least once a second while live (so the player's stall
+    watchdog and viewer count stay current) and immediately on change.
 
-- member chat: `GET /chat/poll` every 4 s (messages, typing, read state)
-- live page: `GET /live/state` every 5 s (chat messages, viewers, show time)
-- admin chat: `GET /admin/chat/poll` every 5 s
+The web clients are **realtime-first with polling as a safe fallback**. If the
+token fetch or EventSource fails, the page falls back to short JSON polls every
+**1.5 s** and retries the hub after ~10 s:
 
-The web clients now use only those polls. A poll request finishes in
-milliseconds, so 1,000 viewers with chat open is ~250 requests/second of short
-work rather than 1,000 pinned workers. The Android operator app keeps its own
-SSE endpoint (`/webhooks/chat/stream`); that is one device.
+- member chat: `GET /chat/poll?since=N` (also aliased as `/chat/messages`)
+- admin chat: `GET /admin/chat/poll?conversation=ID&since=N`
+- live page: `GET /live/state?chat_since=N` (incremental chat rows)
 
-`smoke.chat.client_surface` fails if the web chat opens the stream again or the
-live page calls `connectSse()`.
+Each poll finishes in milliseconds, so even if the hub is down the site stays
+correct without pinning workers. The legacy PHP SSE endpoints (`/chat/stream`,
+`/webhooks/chat/stream`, `/live/chat/stream`) remain for the Android operator
+app/bridge; the web pages no longer call them.
 
 ## Production tuning applied
 

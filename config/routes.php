@@ -158,6 +158,7 @@ return [
     // Member chat (eligibility gated in the controller)
     ['GET', '/chat', 'ChatController@index'],
     ['POST', '/chat', 'ChatController@send'],
+    ['GET', '/chat/poll', 'ChatController@poll'],
     ['GET', '/chat/messages', 'ChatController@poll'],
     ['GET', '/chat/history', 'ChatController@history'],
     ['GET', '/chat/stream', 'ChatController@stream'],
@@ -168,6 +169,10 @@ return [
     ['POST', '/chat/react', 'ChatController@react'],
     ['GET', '/chat/search', 'ChatController@search'],
     ['POST', '/chat/questionnaire/{id}/answer', 'QuestionnaireController@answer'],
+
+    // Realtime SSE hub tokens: the browser exchanges its session for a
+    // short-lived signed token for the long-running hub (bin/realtime_hub.php).
+    ['GET', '/realtime/token', 'RealtimeController@token'],
 
     // Chat bridge webhooks (Android app + training PC; Bearer GALLERY_CHAT_KEY)
     ['GET', '/webhooks/chat/config', 'ChatBridgeController@config'],

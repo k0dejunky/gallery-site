@@ -230,7 +230,7 @@ $allUrl     = url('/admin/chat?' . http_build_query(['queue' => 'all'] + $baseKe
     });
 
     applyTitle();
-    setInterval(refresh, 6000);
+    setInterval(refresh, 2000);
 })();
 
 <?php // Presence heartbeat: while this page is open the operator is marked online. ?>

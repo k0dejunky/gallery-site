@@ -16,13 +16,15 @@ do {
         $jobId = VideoProject::claimNextExport();
     } catch (Throwable $error) {
         error_log('[video-queue] claim failed: ' . $error->getMessage());
-        sleep(10);
+        \App\Core\Cache::waitSignal('gallery:wake:video-export', 10);
         continue;
     }
 
     if ($jobId === null) {
         if ($once) break;
-        sleep(5);
+        // Idle in Redis BLPOP; VideoProject::createExport signals this key so
+        // the export starts immediately without a 5 s poll loop.
+        \App\Core\Cache::waitSignal('gallery:wake:video-export', 15);
         continue;
     }
 
