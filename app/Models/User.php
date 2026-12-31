@@ -404,23 +404,55 @@ class User
     }
 
     /**
-     * Lifetime revenue from all active, completed, or cancelled subscriptions.
-     * Uses the actual charged price (price_paid, which reflects sales/codes)
-     * rather than the plan list price; 'completed' was never a valid status in
-     * the subscriptions ENUM (pending/active/cancelled/expired/past_due), so
-     * it has been dropped.
+     * Everything this account has actually paid the site.
      *
-     * A free trial charged nothing, so it never counts as revenue (it used to
-     * fall back to the plan price and show a trial account as $5 spent).
+     * Subscription money comes from the subscription_charges ledger (the
+     * initial payment and every renewal), NOT from the subscription row:
+     * a row only carries its first price_paid, so a member who renewed twice
+     * on a $20 plan showed $20 spent instead of $60. The ledger also keeps
+     * counting after a membership expires or is cancelled.
+     *
+     * A subscription row with no ledger charges (a manually granted
+     * membership, or legacy data created before migration 104) still falls
+     * back to its recorded paid amount. Trials and pending checkouts count
+     * zero (paidAmountSql()).
+     *
+     * One-off purchases (PPV unlocks, tips, gifts) count only where money
+     * actually moved (Purchase::REVENUE_GATEWAYS) and the purchase settled:
+     * an offline tip or a disputed/refunded charge is not revenue.
      */
     public static function lifetimeRevenue(int $userId): float
     {
-        return (float) Database::run(
+        $subscriptionCharges = (float) Database::run(
+            'SELECT COALESCE(SUM(amount), 0)
+             FROM subscription_charges
+             WHERE user_id = ?',
+            [$userId]
+        )->fetchColumn();
+
+        $legacySubscriptions = (float) Database::run(
             'SELECT COALESCE(SUM(' . Subscription::paidAmountSql() . '), 0)
              FROM subscriptions s
              JOIN plans p ON p.id = s.plan_id
-             WHERE s.user_id = ? AND s.status IN (\'active\', \'cancelled\')',
+             WHERE s.user_id = ?
+               AND s.status IN (\'active\', \'cancelled\', \'expired\', \'past_due\')
+               AND NOT EXISTS (
+                   SELECT 1 FROM subscription_charges c WHERE c.subscription_id = s.id
+               )',
             [$userId]
         )->fetchColumn();
+
+        $gateways = Purchase::REVENUE_GATEWAYS;
+        $marks    = implode(',', array_fill(0, count($gateways), '?'));
+        $purchases = (float) Database::run(
+            "SELECT COALESCE(SUM(amount), 0)
+             FROM purchases
+             WHERE user_id = ?
+               AND status IN ('paid', 'granted')
+               AND gateway IN ($marks)",
+            array_merge([$userId], $gateways)
+        )->fetchColumn();
+
+        return round($subscriptionCharges + $legacySubscriptions + $purchases, 2);
     }
 }

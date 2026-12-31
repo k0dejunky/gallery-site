@@ -1039,6 +1039,127 @@ class TestSuite
             }
         });
 
+        $add('db.lifetime_revenue_counts_every_charge', 'Database', 'a member lifetime revenue counts every renewal and settled purchase, not just the first price', function () {
+            try {
+                $pdo = Database::connection();
+                $own = !$pdo->inTransaction();
+                if ($own) {
+                    $pdo->beginTransaction();
+                }
+
+                try {
+                    $suffix = bin2hex(random_bytes(4));
+                    $userId = self::scratchUserId('probe.lifetime.' . $suffix);
+                    $price  = 20.00;
+
+                    Database::run(
+                        "INSERT INTO plans (name, slug, price, billing_cycle, description, sort_order, level, active)
+                         VALUES (?, ?, ?, 'monthly', 'probe', 0, 1, 1)",
+                        ['PROBE lifetime ' . $suffix, 'probe-lifetime-' . $suffix, $price]
+                    );
+                    $planId = (int) $pdo->lastInsertId();
+
+                    // One $20 subscription paid three times (initial + two
+                    // renewals): the live bug showed $20 instead of $60.
+                    Database::run(
+                        "INSERT INTO subscriptions (user_id, plan_id, status, price_paid, access_level, transaction_ref, starts_at, expires_at, created_at, updated_at)
+                         VALUES (?, ?, 'active', ?, 1, ?, NOW(), DATE_ADD(NOW(), INTERVAL 30 DAY), NOW(), NOW())",
+                        [$userId, $planId, $price, 'PAYPAL-PROBE-' . $suffix]
+                    );
+                    $subId = (int) $pdo->lastInsertId();
+                    foreach ([
+                        ['initial', 'probe:init-' . $suffix, '2026-01-01 10:00:00'],
+                        ['renewal', 'probe:ren1-' . $suffix, '2026-02-01 10:00:00'],
+                        ['renewal', 'probe:ren2-' . $suffix, '2026-03-01 10:00:00'],
+                    ] as [$kind, $ref, $paidAt]) {
+                        Database::run(
+                            "INSERT INTO subscription_charges
+                                (subscription_id, user_id, amount, gateway, reference, kind, paid_at)
+                             VALUES (?, ?, ?, 'paypal', ?, ?, ?)",
+                            [$subId, $userId, $price, $ref, $kind, $paidAt]
+                        );
+                    }
+
+                    $afterCharges = \App\Models\User::lifetimeRevenue($userId);
+
+                    // An expired membership that paid still counts: money
+                    // received does not stop being revenue when access ends.
+                    Database::run(
+                        "INSERT INTO subscriptions (user_id, plan_id, status, price_paid, access_level, transaction_ref, starts_at, expires_at, created_at, updated_at)
+                         VALUES (?, ?, 'expired', 5.00, 1, ?, NOW(), NOW(), NOW(), NOW())",
+                        [$userId, $planId, 'PAYPAL-PROBE-EXP-' . $suffix]
+                    );
+                    $expiredId = (int) $pdo->lastInsertId();
+                    Database::run(
+                        "INSERT INTO subscription_charges
+                            (subscription_id, user_id, amount, gateway, reference, kind, paid_at)
+                         VALUES (?, ?, 5.00, 'paypal', ?, 'initial', '2025-06-01 10:00:00')",
+                        [$expiredId, $userId, 'probe:exp-' . $suffix]
+                    );
+                    $afterExpired = \App\Models\User::lifetimeRevenue($userId);
+
+                    // Legacy/manual row with no ledger charges falls back to
+                    // its recorded price_paid.
+                    Database::run(
+                        "INSERT INTO subscriptions (user_id, plan_id, status, price_paid, access_level, transaction_ref, starts_at, expires_at, created_at, updated_at)
+                         VALUES (?, ?, 'active', 7.25, 1, NULL, NOW(), DATE_ADD(NOW(), INTERVAL 30 DAY), NOW(), NOW())",
+                        [$userId, $planId]
+                    );
+                    $afterLegacy = \App\Models\User::lifetimeRevenue($userId);
+
+                    // One-off purchases: only settled money on a revenue gateway.
+                    $purchase = static function (float $amount, string $gateway, string $status) use ($userId): void {
+                        Database::run(
+                            "INSERT INTO purchases (user_id, item_type, item_id, amount, currency, gateway, status)
+                             VALUES (?, 'tip', 0, ?, 'USD', ?, ?)",
+                            [$userId, $amount, $gateway, $status]
+                        );
+                    };
+                    $purchase(3.50, 'paypal', 'paid');       // counts
+                    $purchase(99.00, 'offline', 'paid');     // never money moved
+                    $purchase(9.00, 'paypal', 'disputed');   // chargeback in flight
+                    $purchase(4.00, 'paypal', 'refunded');   // returned
+                    $purchase(2.00, 'paypal', 'pending');    // not settled
+                    $afterPurchases = \App\Models\User::lifetimeRevenue($userId);
+
+                    // A trial still counts zero even with no charges.
+                    $trialUser = self::scratchUserId('probe.lifetime.trial.' . $suffix);
+                    Database::run(
+                        "INSERT INTO subscriptions (user_id, plan_id, status, price_paid, access_level, transaction_ref, starts_at, expires_at, created_at, updated_at)
+                         VALUES (?, ?, 'active', 0.00, 1, ?, NOW(), DATE_ADD(NOW(), INTERVAL 3 DAY), NOW(), NOW())",
+                        [$trialUser, $planId, 'TRIAL-probe-' . $suffix]
+                    );
+                    $trialLifetime = \App\Models\User::lifetimeRevenue($trialUser);
+
+                    $checks = [
+                        'three charges'   => abs($afterCharges - 60.00) < 0.001,
+                        'expired counts'  => abs($afterExpired - 65.00) < 0.001,
+                        'legacy fallback' => abs($afterLegacy - 72.25) < 0.001,
+                        'settled purchase'=> abs($afterPurchases - 75.75) < 0.001,
+                        'trial zero'      => $trialLifetime === 0.0,
+                    ];
+                    $failed = array_keys(array_filter($checks, static fn (bool $v): bool => !$v));
+
+                    return [
+                        'pass'   => $failed === [],
+                        'detail' => $failed === []
+                            ? 'charges=60, expired=65, legacy=72.25, purchases=75.75, trial=0'
+                            : 'failed: ' . implode(', ', $failed) . ' ' . json_encode([
+                                'charges' => $afterCharges, 'expired' => $afterExpired,
+                                'legacy' => $afterLegacy, 'purchases' => $afterPurchases,
+                                'trial' => $trialLifetime,
+                            ]),
+                    ];
+                } finally {
+                    if ($own) {
+                        $pdo->rollBack();
+                    }
+                }
+            } catch (\Throwable $e) {
+                return ['pass' => false, 'detail' => $e->getMessage()];
+            }
+        });
+
         $add('db.recurring_is_monthly_members_only', 'Database', 'monthly recurring counts active paid monthly memberships on member accounts only', function () {
             try {
                 $pdo = Database::connection();

@@ -4366,6 +4366,41 @@ class SmokeChecks
                 : $bad(implode('; ', $problems));
         });
 
+        $add('smoke.money.lifetime_revenue_reads_the_ledger', 'Smoke · Money', 'A member lifetime revenue counts every subscription charge and settled purchase', static function () use ($root, $read, $ok, $bad): array {
+            // The admin user page summed subscriptions.price_paid, so a member
+            // who renewed twice on a $20 plan showed $20 instead of $60, and
+            // an expired paid membership showed $0.
+            $user = (string) $read($root . '/app/Models/User.php');
+            $problems = [];
+
+            $at = strpos($user, 'function lifetimeRevenue(');
+            if ($at === false) {
+                $problems[] = 'User::lifetimeRevenue() is missing';
+            } else {
+                $end  = strpos($user, "\n    }\n", $at);
+                $body = substr($user, $at, ($end === false ? 3000 : $end - $at));
+                if (strpos($body, 'FROM subscription_charges') === false) {
+                    $problems[] = 'lifetimeRevenue() must sum the subscription_charges ledger';
+                }
+                if (strpos($body, 'NOT EXISTS') === false || strpos($body, 'subscription_id = s.id') === false) {
+                    $problems[] = 'lifetimeRevenue() must fall back to a subscription with no ledger charges exactly once';
+                }
+                if (strpos($body, 'past_due') === false || strpos($body, 'expired') === false) {
+                    $problems[] = 'lifetimeRevenue() must keep counting expired and past-due paid memberships';
+                }
+                if (strpos($body, 'Purchase::REVENUE_GATEWAYS') === false) {
+                    $problems[] = 'lifetimeRevenue() must count one-off purchases only on the revenue gateways';
+                }
+                if (strpos($body, "status IN ('paid', 'granted')") === false) {
+                    $problems[] = 'lifetimeRevenue() must exclude pending, refunded and disputed purchases';
+                }
+            }
+
+            return $problems === []
+                ? $ok('lifetime revenue sums the charge ledger and settled purchases')
+                : $bad(implode('; ', $problems));
+        });
+
         $add('smoke.money.renewals_are_revenue', 'Smoke · Money', 'Revenue is summed from the charge ledger, so a renewal counts', static function () use ($root, $read, $ok, $bad): array {
             // The System page's revenue card read subscriptions, which only
             // ever carries a subscription's FIRST payment: sub 41's $20
